@@ -2052,7 +2052,12 @@ CREATE POLICY "Admins can insert site settings" ON public.site_settings
 -- ============================================================================
 
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
-GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+
+-- Service role keeps full backend/Edge Function access across public schema
+GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;
 
 -- Anonymous visitors can ONLY read public items, reviews, public_profiles view, site_settings, and submit support tickets
 GRANT SELECT ON public.items, public.reviews, public.public_profiles, public.site_settings TO anon;

@@ -104,9 +104,10 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Assistant service is not configured.' }, 500);
     }
 
-    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-    if (!supabaseUrl || !supabaseKey) {
+    const supabaseUrl = (Deno.env.get('SUPABASE_URL') ?? '').trim();
+    const serviceRoleKey = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '').trim();
+    const anonKey = (Deno.env.get('SUPABASE_ANON_KEY') ?? '').trim();
+    if (!supabaseUrl || (!serviceRoleKey && !anonKey)) {
       console.error('[loopa-assistant] Missing Supabase env vars');
       return jsonResponse({ error: 'Assistant service configuration error.' }, 500);
     }
@@ -120,20 +121,51 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'At least one user message is required.' }, 400);
     }
 
-    const supabase = createClient(supabaseUrl, supabaseKey);
-    const { data: itemRows, error: dbError } = await supabase
-      .from('items')
-      .select('id, title, category, city, neighborhood, daily_price_mad, deposit_mad, photos')
-      .eq('status', 'available')
-      .order('quality_score', { ascending: false })
-      .limit(50);
-
-    if (dbError) {
-      console.error('[loopa-assistant] Database query error:', dbError.message);
-      return jsonResponse({ error: 'Could not load live listings.' }, 500);
+    const authHeader = req.headers.get('Authorization');
+    const clientAttempts: Array<{ label: string; key: string; headers?: Record<string, string> }> = [];
+    if (serviceRoleKey) {
+      clientAttempts.push({ label: 'service_role', key: serviceRoleKey });
+    }
+    if (anonKey && authHeader) {
+      clientAttempts.push({
+        label: 'authenticated',
+        key: anonKey,
+        headers: { Authorization: authHeader },
+      });
+    }
+    if (anonKey) {
+      clientAttempts.push({ label: 'anon', key: anonKey });
     }
 
-    const items = (itemRows || []) as ItemRow[];
+    let itemRows: ItemRow[] = [];
+    let lastDbError = '';
+
+    for (const attempt of clientAttempts) {
+      const sb = createClient(supabaseUrl, attempt.key, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        ...(attempt.headers ? { global: { headers: attempt.headers } } : {}),
+      });
+      const { data, error: dbError } = await sb
+        .from('items')
+        .select('id, title, category, city, neighborhood, daily_price_mad, deposit_mad, photos')
+        .eq('status', 'available')
+        .order('quality_score', { ascending: false })
+        .limit(50);
+
+      if (!dbError && Array.isArray(data)) {
+        itemRows = data as ItemRow[];
+        lastDbError = '';
+        break;
+      }
+      lastDbError = `${attempt.label}: ${dbError?.message || 'unknown error'}`;
+      console.warn('[loopa-assistant] Database query attempt failed:', lastDbError);
+    }
+
+    if (lastDbError) {
+      console.error('[loopa-assistant] All DB query attempts failed, continuing with empty inventory:', lastDbError);
+    }
+
+    const items = itemRows;
     const systemPrompt = buildSystemInstruction(items, language);
 
     const geminiRes = await fetch(
@@ -148,7 +180,7 @@ Deno.serve(async (req) => {
           contents,
           generationConfig: {
             temperature: 0.3,
-            maxOutputTokens: 350,
+            maxOutputTokens: 600,
           },
         }),
       }

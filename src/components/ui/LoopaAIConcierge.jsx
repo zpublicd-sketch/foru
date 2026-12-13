@@ -253,7 +253,7 @@ export function LoopaAIConcierge({ open, onClose }) {
           contents,
           generationConfig: {
             temperature: 0.3,
-            maxOutputTokens: 350,
+            maxOutputTokens: 600,
           },
         }),
       }
@@ -316,10 +316,12 @@ export function LoopaAIConcierge({ open, onClose }) {
     setInput('');
     setSearching(true);
 
-    const apiMessages = nextHistory.map((m) => ({
-      role: m.sender === 'user' ? 'user' : 'model',
-      text: m.text,
-    }));
+    const apiMessages = nextHistory
+      .filter((m) => !m.isError)
+      .map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'model',
+        text: m.text,
+      }));
 
     try {
       let result = null;
@@ -419,7 +421,7 @@ export function LoopaAIConcierge({ open, onClose }) {
         </div>
 
         {/* Chat History */}
-        <div className="flex-1 overflow-y-auto space-y-4 pe-1 min-w-0">
+        <div className="flex-1 overflow-y-auto overscroll-contain space-y-4 pe-1 min-w-0">
           <div className="flex flex-col items-start">
             <div className="max-w-[92%] sm:max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed bg-slate-100 dark:bg-[#171A23] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#F97316] mb-1">

@@ -131,7 +131,7 @@ export function DirectChatBox({
       </div>
 
       {/* Messages Feed */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto py-4 space-y-3 pe-1">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain py-4 space-y-3 pe-1">
         {loading ? (
           <div className="h-full flex items-center justify-center text-xs text-slate-400 gap-2">
             <Loader2 className="w-4 h-4 animate-spin text-[#E84393]" />
