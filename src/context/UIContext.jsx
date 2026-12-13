@@ -1,20 +1,22 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useAuth } from './AuthContext';
+import { useSiteSettings } from './SiteSettingsContext';
 
 const UIContext = createContext(null);
 
 export function UIProvider({ children }) {
   const { isAdmin } = useAuth();
+  const { aiEnabled } = useSiteSettings();
   const [aiOpen, setAiOpen] = useState(false);
 
   const openAI = useCallback(() => {
-    if (!isAdmin) setAiOpen(true);
-  }, [isAdmin]);
+    if (!isAdmin && aiEnabled) setAiOpen(true);
+  }, [isAdmin, aiEnabled]);
 
   const closeAI = useCallback(() => setAiOpen(false), []);
 
   useEffect(() => {
-    if (isAdmin) {
+    if (isAdmin || !aiEnabled) {
       setAiOpen(false);
       return undefined;
     }
@@ -26,7 +28,7 @@ export function UIProvider({ children }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isAdmin]);
+  }, [isAdmin, aiEnabled]);
 
   return (
     <UIContext.Provider value={{ aiOpen, setAiOpen, openAI, closeAI }}>

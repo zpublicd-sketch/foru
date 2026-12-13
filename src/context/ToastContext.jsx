@@ -1,10 +1,12 @@
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Info, Sparkles, X } from 'lucide-react';
+import { useLanguage } from './LanguageContext';
 
 const ToastContext = createContext(null);
 
 export function ToastProvider({ children }) {
+  const { isRtl } = useLanguage();
   const [toasts, setToasts] = useState([]);
   const timersRef = useRef(new Map());
 
@@ -67,8 +69,8 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={{ addToast, dismissToast }}>
       {children}
-      {/* Sleek bottom-left floating toast pills */}
-      <div className="fixed bottom-20 md:bottom-6 left-4 sm:left-6 z-[95] flex flex-col items-start gap-2 max-w-sm w-[calc(100%-2rem)] sm:w-auto pointer-events-none">
+      {/* Sleek logical-start bottom toast pills (bottom-left in EN/FR, bottom-right in AR) */}
+      <div className="fixed bottom-20 md:bottom-6 start-4 sm:start-6 z-[95] flex flex-col items-start gap-2 max-w-sm w-[calc(100%-2rem)] sm:w-auto pointer-events-none">
         <AnimatePresence mode="popLayout">
           {toasts.map((toast) => {
             const Icon =
@@ -100,9 +102,9 @@ export function ToastProvider({ children }) {
               <motion.div
                 layout
                 key={toast.id}
-                initial={{ opacity: 0, x: -18, scale: 0.94 }}
+                initial={{ opacity: 0, x: isRtl ? 18 : -18, scale: 0.94 }}
                 animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: -16, scale: 0.94 }}
+                exit={{ opacity: 0, x: isRtl ? 16 : -16, scale: 0.94 }}
                 transition={{ type: 'spring', stiffness: 460, damping: 32 }}
                 className={`pointer-events-auto max-w-sm w-full sm:w-auto min-w-[260px] rounded-2xl bg-white/95 dark:bg-[#141822]/95 backdrop-blur-2xl shadow-[0_14px_40px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.5)] border ${borderTone} px-3.5 py-2.5 flex items-center gap-2.5 text-start`}
               >

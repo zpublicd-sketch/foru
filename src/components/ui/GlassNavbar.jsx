@@ -4,6 +4,7 @@ import { LayoutGroup, motion } from 'framer-motion';
 import {
   Bell,
   Compass,
+  Globe,
   Home,
   LayoutDashboard,
   LogOut,
@@ -16,6 +17,7 @@ import {
   User,
 } from 'lucide-react';
 import { LoopaLogo } from './LoopaLogo';
+import { ModernSelect } from './ModernSelect';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
@@ -26,7 +28,7 @@ import { useScrollVisibility } from '../../hooks/useScrollVisibility';
 export function GlassNavbar({ visible: controlledVisible }) {
   const { pathname } = useLocation();
   const { isDark, toggleTheme } = useTheme();
-  const { lang, setLang, t, tr } = useLanguage();
+  const { lang, setLang, isRtl, t, tr } = useLanguage();
   const { user, profile, isAdmin, signOut } = useAuth();
   const { notifications, unreadCount } = useNotifications(user?.id, 'navbar');
   const adminAlertCount = notifications.filter(
@@ -93,8 +95,9 @@ export function GlassNavbar({ visible: controlledVisible }) {
 
   return (
     <>
-      {/* Adaptive Header: floating frosted pill at sm+ (100% width on < sm), full nav from md+ */}
+      {/* Adaptive Header: keep consistent LTR element order across EN / FR / AR */}
       <header
+        dir="ltr"
         className={`fixed top-0 inset-x-0 z-50 px-0 pt-0 sm:px-4 lg:px-6 sm:pt-3 pointer-events-none transition-all duration-300 ease-out ${
           visible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'
         }`}
@@ -107,7 +110,11 @@ export function GlassNavbar({ visible: controlledVisible }) {
           </Link>
 
           <LayoutGroup id="desktop-nav">
-            <nav className="hidden md:flex items-center gap-0.5 lg:gap-1.5 shrink-0" aria-label="Primary navigation">
+            <nav
+              dir={isRtl ? 'rtl' : 'ltr'}
+              className="hidden md:flex items-center gap-0.5 lg:gap-1.5 shrink-0"
+              aria-label="Primary navigation"
+            >
               {navLinks.map((link) => {
                 const active = link.match(pathname);
                 return (
@@ -167,35 +174,21 @@ export function GlassNavbar({ visible: controlledVisible }) {
           </LayoutGroup>
 
           <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
-            {/* Segmented EN | FR | ع Switcher + Separate Theme Button */}
-            <div
-              role="group"
-              aria-label="Language switcher (EN / FR / AR)"
-              className="inline-flex items-center rounded-full p-0.5 bg-slate-900/[0.06] dark:bg-white/[0.08] shrink-0"
-            >
-              {[
-                { code: 'en', label: 'EN' },
-                { code: 'fr', label: 'FR' },
-                { code: 'ar', label: 'AR' },
-              ].map((opt) => {
-                const isSelected = lang === opt.code;
-                return (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    onClick={() => setLang(opt.code)}
-                    aria-pressed={isSelected}
-                    className={`px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-mono font-bold transition-colors duration-200 ${
-                      isSelected
-                        ? 'bg-loop-gradient text-white shadow-sm'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Compact Language Dropdown + Separate Theme Button */}
+            <ModernSelect
+              variant="pill"
+              icon={Globe}
+              value={lang}
+              onChange={(e) => setLang(e.target.value)}
+              searchable={false}
+              menuMinWidth={150}
+              ariaLabel="Language switcher (EN / FR / AR)"
+              options={[
+                { value: 'en', shortLabel: 'EN', label: 'EN • English' },
+                { value: 'fr', shortLabel: 'FR', label: 'FR • Français' },
+                { value: 'ar', shortLabel: 'AR', label: 'AR • العربية' },
+              ]}
+            />
             <button
               type="button"
               onClick={toggleTheme}

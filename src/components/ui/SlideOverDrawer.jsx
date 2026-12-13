@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 
 export function SlideOverDrawer({ open, onClose, title, subtitle = '', widthClass = 'max-w-lg', children }) {
   useEffect(() => {
@@ -39,7 +40,7 @@ export function SlideOverDrawer({ open, onClose, title, subtitle = '', widthClas
     };
   }, [open]);
 
-  const isRtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+  const { isRtl } = useLanguage();
   const offscreenX = isRtl ? '-100%' : '100%';
 
   const drawerNode = (

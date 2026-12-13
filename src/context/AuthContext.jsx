@@ -68,6 +68,11 @@ export function AuthProvider({ children }) {
     return null;
   });
   const hadProfileRef = useRef(false);
+  const selfDeleteRef = useRef(false);
+
+  const setSelfDeleting = useCallback((flag) => {
+    selfDeleteRef.current = Boolean(flag);
+  }, []);
 
   const consumeOAuthRedirect = useCallback(() => {
     setOauthRedirectReady(false);
@@ -96,11 +101,13 @@ export function AuthProvider({ children }) {
     setSession(null);
     setUser(null);
     setProfile(null);
-    addToast?.({
-      title: 'Session ended',
-      description: customMessage || 'Your account was removed or deactivated by Admin.',
-      type: 'error',
-    });
+    if (!selfDeleteRef.current || customMessage) {
+      addToast?.({
+        title: 'Session ended',
+        description: customMessage || 'Your account was removed or deactivated by Admin.',
+        type: 'error',
+      });
+    }
   }, [addToast]);
 
   const fetchProfile = useCallback(async (userId, authUser = null, { syncEmail = false } = {}) => {
@@ -425,6 +432,7 @@ export function AuthProvider({ children }) {
         consumeAuthCallbackNotice,
         refreshProfile: () => fetchProfile(user?.id, user, { syncEmail: true }),
         switchAccountMode,
+        setSelfDeleting,
         signOut,
       }}
     >

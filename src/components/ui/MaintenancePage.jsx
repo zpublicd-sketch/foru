@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, Lock, LogOut, Moon, ShieldAlert, Sun, Wrench } from 'lucide-react';
+import { Clock, Globe, Lock, LogOut, MessageCircle, Moon, ShieldAlert, Sun, Wrench } from 'lucide-react';
 import { LoopaLogo } from './LoopaLogo';
+import { ModernSelect } from './ModernSelect';
 import { ZelligePattern } from './ZelligePattern';
 import { BackgroundFlow } from './BackgroundFlow';
 import { useLanguage } from '../../context/LanguageContext';
@@ -13,7 +14,7 @@ export function MaintenancePage() {
   const { lang, setLang, tr } = useLanguage();
   const { isDark, toggleTheme } = useTheme();
   const { user, signOut } = useAuth();
-  const { settings } = useSiteSettings();
+  const { settings, whatsappUrl } = useSiteSettings();
 
   const localizedMessage =
     lang === 'ar'
@@ -26,35 +27,25 @@ export function MaintenancePage() {
     <div className="relative min-h-screen flex flex-col justify-between overflow-hidden bg-[#FAFAFA] dark:bg-[#090B10] text-[#0F172A] dark:text-slate-100 transition-colors duration-300">
       <BackgroundFlow />
 
-      {/* Minimal Top Bar: Logo + Language Switcher + Theme Toggle */}
-      <header className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 flex items-center justify-between gap-3">
+      {/* Minimal Top Bar: keep consistent LTR order across EN / FR / AR */}
+      <header dir="ltr" className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 flex items-center justify-between gap-3">
         <LoopaLogo size={28} showWordmark wordmarkClassName="text-lg sm:text-xl" />
 
         <div className="flex items-center gap-2">
-          <div
-            role="group"
-            aria-label="Language switcher (EN / FR / AR)"
-            className="inline-flex items-center rounded-full p-0.5 glass-pill"
-          >
-            {[
-              { code: 'en', label: 'EN' },
-              { code: 'fr', label: 'FR' },
-              { code: 'ar', label: 'AR' },
-            ].map((opt) => (
-              <button
-                key={opt.code}
-                type="button"
-                onClick={() => setLang(opt.code)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-bold transition-colors ${
-                  lang === opt.code
-                    ? 'bg-loop-gradient text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <ModernSelect
+            variant="pill"
+            icon={Globe}
+            value={lang}
+            onChange={(e) => setLang(e.target.value)}
+            searchable={false}
+            menuMinWidth={150}
+            ariaLabel="Language switcher (EN / FR / AR)"
+            options={[
+              { value: 'en', shortLabel: 'EN', label: 'EN • English' },
+              { value: 'fr', shortLabel: 'FR', label: 'FR • Français' },
+              { value: 'ar', shortLabel: 'AR', label: 'AR • العربية' },
+            ]}
+          />
 
           <button
             type="button"
@@ -131,9 +122,20 @@ export function MaintenancePage() {
         </div>
       </main>
 
-      {/* Subtle Footer with Admin Sign In link */}
+      {/* Subtle Footer with Support WhatsApp & Admin Sign In link */}
       <footer className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pb-6 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-        <span className="font-mono">loopa.ma • {tr('Casablanca, Morocco', 'Casablanca, Maroc', 'الدار البيضاء، المغرب')}</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <span className="font-mono">loopa.ma • {tr('Casablanca, Morocco', 'Casablanca, Maroc', 'الدار البيضاء، المغرب')}</span>
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-emerald-500 hover:underline font-semibold"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>{tr('WhatsApp Support', 'Support WhatsApp', 'دعم واتساب')}</span>
+          </a>
+        </div>
 
         <Link
           to="/auth"

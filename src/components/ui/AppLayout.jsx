@@ -16,7 +16,7 @@ import { useScrollVisibility } from '../../hooks/useScrollVisibility';
 export function AppLayout({ children }) {
   const [navLoading, setNavLoading] = useState(false);
   const { user, isConfigured, isAdmin, loading: authLoading } = useAuth();
-  const { maintenanceMode } = useSiteSettings();
+  const { maintenanceMode, whatsappUrl, aiEnabled } = useSiteSettings();
   const { aiOpen, openAI, closeAI } = useUI();
   const { tr } = useLanguage();
   const { pathname } = useLocation();
@@ -92,7 +92,7 @@ export function AppLayout({ children }) {
       </main>
 
       {/* Clean Footer */}
-      <footer className="relative z-10 border-t border-slate-200/80 dark:border-white/10 bg-white/60 dark:bg-[#0D1017]/80 backdrop-blur-xl pb-24 lg:pb-20">
+      <footer className="relative z-[5] border-t border-slate-200/80 dark:border-white/10 bg-white/60 dark:bg-[#0D1017]/80 backdrop-blur-xl pb-24 lg:pb-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-2">
             <LoopaLogo size={30} />
@@ -112,12 +112,13 @@ export function AppLayout({ children }) {
               <span>loopa.ma</span>
               <span>{tr('Casablanca, Morocco', 'Casablanca, Maroc')}</span>
               <a
-                href="https://wa.me/212600000000"
+                href={whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-emerald-500 hover:underline font-sans font-semibold"
               >
-                <MessageCircle className="w-3.5 h-3.5" /> {tr('WhatsApp Support (+212)', 'Support WhatsApp (+212)')}
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>{tr('WhatsApp Support', 'Support WhatsApp', 'دعم واتساب')}</span>
               </a>
             </div>
           </div>
@@ -159,20 +160,20 @@ export function AppLayout({ children }) {
         </div>
       </footer>
 
-      {!isAdmin && !aiOpen && (
+      {!isAdmin && aiEnabled && !aiOpen && (
         <button
           type="button"
           onClick={openAI}
           aria-label="Open LOOPA AI Concierge"
           title="LOOPA AI Concierge (⌘K)"
-          className={`fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-40 inline-flex items-center justify-center w-12 h-12 rounded-full bg-loop-gradient text-white shadow-glow hover:brightness-110 hover:shadow-[0_0_28px_rgba(232,67,147,0.6)] active:brightness-95 transition-all duration-300 ease-out ${
+          className={`fixed bottom-20 md:bottom-6 end-4 sm:end-6 z-40 inline-flex items-center justify-center w-12 h-12 rounded-full bg-loop-gradient text-white shadow-glow hover:brightness-110 hover:shadow-[0_0_28px_rgba(232,67,147,0.6)] active:brightness-95 transition-all duration-300 ease-out ${
             chromeVisible ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-28 scale-90 opacity-0 pointer-events-none'
           }`}
         >
           <Sparkles className="w-5 h-5" />
         </button>
       )}
-      {!isAdmin && <LoopaAIConcierge open={aiOpen} onClose={closeAI} />}
+      {!isAdmin && aiEnabled && <LoopaAIConcierge open={aiOpen} onClose={closeAI} />}
     </div>
   );
 }

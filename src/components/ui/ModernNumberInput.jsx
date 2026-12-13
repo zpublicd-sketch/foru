@@ -11,6 +11,7 @@ export function ModernNumberInput({
   min = 0,
   max = Number.MAX_SAFE_INTEGER,
   step = 1,
+  inputStep = 1,
   unit = '',
   compact = false,
   ariaLabel = 'Number input',
@@ -42,13 +43,13 @@ export function ModernNumberInput({
         <Minus className="w-3.5 h-3.5" />
       </button>
 
-      <div className="flex items-baseline justify-center gap-1 min-w-0 flex-1">
+      <div dir="ltr" className="flex items-baseline justify-center gap-1 min-w-0 flex-1">
         <input
           type="number"
           inputMode="numeric"
           min={min}
           max={max}
-          step={step}
+          step={inputStep}
           value={value}
           aria-label={ariaLabel}
           onChange={(e) => {

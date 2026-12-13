@@ -2,6 +2,22 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 
+export const DEFAULT_WHATSAPP_NUMBER = '+212600000000';
+
+export function normalizeWhatsAppDigits(rawNumber) {
+  const cleaned = String(rawNumber || '')
+    .replace(/[\s+\-().]/g, '')
+    .replace(/\D/g, '');
+  return cleaned || '212600000000';
+}
+
+export function buildWhatsAppUrl(rawNumber, defaultMessage = '') {
+  const digits = normalizeWhatsAppDigits(rawNumber);
+  const baseUrl = `https://wa.me/${digits}`;
+  const trimmedMsg = String(defaultMessage || '').trim();
+  return trimmedMsg ? `${baseUrl}?text=${encodeURIComponent(trimmedMsg)}` : baseUrl;
+}
+
 const DEFAULT_SITE_SETTINGS = {
   id: 1,
   maintenance_mode: false,
@@ -12,6 +28,9 @@ const DEFAULT_SITE_SETTINGS = {
   maintenance_message_ar:
     'تخضع منصة LOOPA حالياً لصيانة مجدولة لتقديم تجربة أفضل. سنعود للعمل قريباً.',
   estimated_return: '',
+  whatsapp_number: DEFAULT_WHATSAPP_NUMBER,
+  whatsapp_default_message: '',
+  ai_enabled: true,
   updated_by: null,
   updated_at: null,
 };
@@ -113,10 +132,15 @@ export function SiteSettingsProvider({ children }) {
           action: auditAction,
           target_type: 'site_settings',
           target_id: '1',
-          details: {
-            maintenance_mode: Boolean(data?.maintenance_mode),
-            estimated_return: data?.estimated_return || '',
-          },
+          details:
+            auditAction === 'PLATFORM_TOGGLE_AI'
+              ? { ai_enabled: data?.ai_enabled !== false }
+              : {
+                  maintenance_mode: Boolean(data?.maintenance_mode),
+                  estimated_return: data?.estimated_return || '',
+                  whatsapp_number: data?.whatsapp_number || DEFAULT_WHATSAPP_NUMBER,
+                  ai_enabled: data?.ai_enabled !== false,
+                },
         });
       }
 
@@ -125,12 +149,21 @@ export function SiteSettingsProvider({ children }) {
     [user?.id, user?.email, isAdmin, settings]
   );
 
+  const whatsappNumber = settings?.whatsapp_number || DEFAULT_WHATSAPP_NUMBER;
+  const whatsappDefaultMessage = settings?.whatsapp_default_message || '';
+  const whatsappUrl = buildWhatsAppUrl(whatsappNumber, whatsappDefaultMessage);
+  const aiEnabled = settings?.ai_enabled !== false;
+
   return (
     <SiteSettingsContext.Provider
       value={{
         settings,
         loading,
         maintenanceMode: Boolean(settings?.maintenance_mode),
+        aiEnabled,
+        whatsappNumber,
+        whatsappDefaultMessage,
+        whatsappUrl,
         updateSiteSettings,
         refetch: fetchSettings,
       }}
@@ -147,6 +180,10 @@ export function useSiteSettings() {
       settings: DEFAULT_SITE_SETTINGS,
       loading: false,
       maintenanceMode: false,
+      aiEnabled: true,
+      whatsappNumber: DEFAULT_WHATSAPP_NUMBER,
+      whatsappDefaultMessage: '',
+      whatsappUrl: buildWhatsAppUrl(DEFAULT_WHATSAPP_NUMBER, ''),
       updateSiteSettings: async () => ({ ok: false, error: 'Context missing' }),
       refetch: async () => {},
     };

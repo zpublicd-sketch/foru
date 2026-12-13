@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "sync-emails": "node scripts/sync-email-templates.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

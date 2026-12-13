@@ -24,8 +24,13 @@ export function AuthPage() {
   const [tab, setTab] = useState(searchParams.get('tab') === 'signup' ? 'signup' : 'signin');
 
   useEffect(() => {
-    setTab(searchParams.get('tab') === 'signup' ? 'signup' : 'signin');
-  }, [searchParams]);
+    const nextTab = searchParams.get('tab');
+    setTab(nextTab === 'signup' ? 'signup' : 'signin');
+    if (nextTab === 'signup' || nextTab === 'signin') {
+      clearPasswordRecovery();
+      setRecoveryMode(false);
+    }
+  }, [searchParams, clearPasswordRecovery]);
 
   const urlType = (
     searchParams.get('type') ||
@@ -442,7 +447,15 @@ export function AuthPage() {
       ),
       type: 'success',
     });
-    navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
+    navigate('/profile', { replace: true });
+  };
+
+  const handleCancelRecovery = () => {
+    clearPasswordRecovery();
+    setRecoveryMode(false);
+    setPassword('');
+    setConfirmPassword('');
+    navigate('/', { replace: true });
   };
 
   return (
@@ -488,7 +501,7 @@ export function AuthPage() {
 
         {/* Right Frosted Glass Form Panel */}
         <div className="lg:col-span-7 p-6 sm:p-10 bg-white/70 dark:bg-[#11141D]/80">
-          {user && (
+          {user && !recoveryMode && (
             <div className="mb-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-slate-800 dark:text-slate-100 flex flex-wrap items-center justify-between gap-2">
               <span>
                 {tr('Signed in as', 'Connecté en tant que', 'مسجل الدخول باسم')}{' '}
@@ -633,15 +646,25 @@ export function AuthPage() {
                   {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="rounded-xl bg-loop-gradient px-5 py-2.5 text-xs font-bold text-white shadow-glow"
-              >
-                {submitting
-                  ? tr('Saving...', 'Enregistrement...', 'جاري الحفظ...')
-                  : tr('Save New Password', 'Enregistrer le mot de passe', 'حفظ كلمة المرور الجديدة')}
-              </button>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="rounded-xl bg-loop-gradient px-5 py-2.5 text-xs font-bold text-white shadow-glow disabled:opacity-50"
+                >
+                  {submitting
+                    ? tr('Saving...', 'Enregistrement...', 'جاري الحفظ...')
+                    : tr('Save New Password', 'Enregistrer le mot de passe', 'حفظ كلمة المرور الجديدة')}
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleCancelRecovery}
+                  className="rounded-xl glass-pill border border-slate-200 dark:border-white/15 px-5 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-white/25 disabled:opacity-50 transition-colors"
+                >
+                  {tr('Cancel', 'Annuler', 'إلغاء')}
+                </button>
+              </div>
             </form>
           ) : !forgotMode ? (
             <>

@@ -71,11 +71,17 @@ export function ModernSelect({
             ? 'text-slate-950 dark:text-white'
             : 'text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white'
         }`
-      : `w-full inline-flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-medium focus:outline-none transition-all duration-200 border ${
-          open
-            ? 'bg-white dark:bg-[#121622] border-[#E84393]/70 ring-4 ring-[#E84393]/15 text-slate-900 dark:text-white shadow-sm'
-            : 'bg-slate-50/90 dark:bg-[#0D1017]/90 border-slate-200/90 dark:border-white/10 text-slate-800 dark:text-slate-100 hover:border-slate-300 dark:hover:border-white/20'
-        }`;
+      : variant === 'pill'
+        ? `inline-flex items-center justify-between gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-mono font-bold focus:outline-none transition-colors duration-200 border ${
+            open
+              ? 'bg-white dark:bg-[#141824] border-[#E84393]/70 text-slate-950 dark:text-white shadow-sm'
+              : 'bg-slate-900/[0.06] dark:bg-white/[0.08] border-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-900/10 dark:hover:bg-white/15 hover:text-slate-950 dark:hover:text-white'
+          }`
+        : `w-full inline-flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-medium focus:outline-none transition-all duration-200 border ${
+            open
+              ? 'bg-white dark:bg-[#121622] border-[#E84393]/70 ring-4 ring-[#E84393]/15 text-slate-900 dark:text-white shadow-sm'
+              : 'bg-slate-50/90 dark:bg-[#0D1017]/90 border-slate-200/90 dark:border-white/10 text-slate-800 dark:text-slate-100 hover:border-slate-300 dark:hover:border-white/20'
+          }`;
 
   return (
     <>
@@ -90,14 +96,14 @@ export function ModernSelect({
         onClick={handleToggle}
         className={`${triggerClasses} disabled:opacity-45 disabled:cursor-not-allowed ${className}`}
       >
-        <span className="inline-flex items-center gap-2 min-w-0 truncate">
-          {Icon && <Icon className="w-4 h-4 shrink-0 text-[#F97316]" />}
+        <span className={`inline-flex items-center ${variant === 'pill' ? 'gap-1.5' : 'gap-2'} min-w-0 truncate`}>
+          {Icon && <Icon className={`${variant === 'pill' ? 'w-3.5 h-3.5' : 'w-4 h-4'} shrink-0 text-[#F97316]`} />}
           <span className="truncate">
-            {selectedOption ? selectedOption.label : placeholder}
+            {selectedOption ? selectedOption.shortLabel || selectedOption.label : placeholder}
           </span>
         </span>
         <ChevronDown
-          className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+          className={`${variant === 'pill' ? 'w-3.5 h-3.5' : 'w-4 h-4'} shrink-0 text-slate-400 transition-transform duration-200 ${
             open ? 'rotate-180 text-[#E84393]' : ''
           }`}
         />

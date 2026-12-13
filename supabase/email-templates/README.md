@@ -12,6 +12,14 @@ All templates use inline CSS + table-based layouts (`max-width: 520px`, `#0B0D14
 | **Invite user** | [`invite-user.html`](./invite-user.html) | `You're invited to join LOOPA` | `{{ .ConfirmationURL }}`, `{{ .SiteURL }}` |
 | **Reauthentication** | [`reauthentication.html`](./reauthentication.html) | `Your LOOPA security verification code: {{ .Token }}` | `{{ .Token }}`, `{{ .SiteURL }}` |
 
+## Branded Email Logo Asset
+- **Public Logo URL:** `https://loopav2.vercel.app/logo-email.png` (exported from `public/logo-email.png`, `360 x 92 px` transparent PNG).
+- **Important:** Deploy to Vercel first so `https://loopav2.vercel.app/logo-email.png` is live, then sync these templates to Supabase (either via `npm run sync-emails` or by pasting them in Supabase Dashboard).
+
+## One-Command Sync (Recommended)
+1. Add `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` to your gitignored `.env` file.
+2. Run `npm run sync-emails` to push all 6 HTML templates to Supabase Auth via the Management API.
+
 ## Quick Setup in Supabase Dashboard
 1. Open your project in **Supabase Dashboard**.
 2. Go to **Authentication → Emails** (under **Configuration** / **Notifications**).

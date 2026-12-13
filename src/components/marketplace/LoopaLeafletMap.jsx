@@ -188,20 +188,22 @@ export function LoopaLeafletMap({
     markersLayerRef.current = markersLayer;
     userLayerRef.current = userLayer;
 
-    const resizeTimer = window.setTimeout(() => {
-      map.invalidateSize();
-    }, 180);
+    const refreshTimers = [
+      window.setTimeout(() => map.invalidateSize({ animate: false }), 60),
+      window.setTimeout(() => map.invalidateSize({ animate: false }), 220),
+      window.setTimeout(() => map.invalidateSize({ animate: false }), 500),
+    ];
 
     let ro = null;
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(() => {
-        map.invalidateSize();
+        map.invalidateSize({ animate: false });
       });
       ro.observe(mapContainerRef.current);
     }
 
     return () => {
-      window.clearTimeout(resizeTimer);
+      refreshTimers.forEach((id) => window.clearTimeout(id));
       ro?.disconnect();
       markerByIdRef.current.clear();
       map.remove();
@@ -448,12 +450,12 @@ export function LoopaLeafletMap({
   };
 
   return (
-    <div className="relative flex-1 my-3 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 loopa-leaflet-shell">
+    <div className="relative flex-1 min-h-[260px] sm:min-h-[300px] lg:min-h-[340px] my-3 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 loopa-leaflet-shell">
       {/* Leaflet Canvas Host (dir="ltr" keeps map pan/tiles aligned cleanly in Arabic RTL too) */}
       <div
         ref={mapContainerRef}
         dir="ltr"
-        className={`w-full h-full min-h-[340px] ${isDark ? 'loopa-map-dark' : ''}`}
+        className={`absolute inset-0 w-full h-full ${isDark ? 'loopa-map-dark' : ''}`}
       />
 
       {/* Subtle Floating Locate Me Button (always right-3 so it never collides with top-left zoom controls in RTL) */}

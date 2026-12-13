@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   Ban,
@@ -13,7 +14,9 @@ import {
   Eye,
   EyeOff,
   Flag,
+  KeyRound,
   LayoutDashboard,
+  Loader2,
   Mail,
   MapPin,
   MessageSquare,
@@ -22,6 +25,7 @@ import {
   Phone,
   Scale,
   Search,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -33,6 +37,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 import { useToast } from '../context/ToastContext';
 import { useNotifications } from '../hooks/useNotifications';
 import { SpotlightCard } from '../components/ui/SpotlightCard';
@@ -40,7 +45,9 @@ import { BeforeAfterSlider } from '../components/ui/BeforeAfterSlider';
 import { AnimatedCounter } from '../components/ui/AnimatedCounter';
 import { SlideOverDrawer } from '../components/ui/SlideOverDrawer';
 import { KycAuditModal } from '../components/admin/KycAuditModal';
-import { MaintenanceControlCard } from '../components/admin/MaintenanceControlCard';
+import { MaintenanceControlCard, MaintenanceStatusStrip } from '../components/admin/MaintenanceControlCard';
+import { PlatformSettingsCard } from '../components/admin/PlatformSettingsCard';
+import { AiConciergeSettingsCard } from '../components/admin/AiConciergeSettingsCard';
 import { DirectChatBox } from '../components/chat/DirectChatBox';
 import { getItemStatusMeta, requiresModerationReview } from '../utils/loopaLogic';
 
@@ -70,6 +77,7 @@ const BOOKING_SAFE_COLUMNS =
 export function AdminDashboardPage() {
   const { user: currentAdmin } = useAuth();
   const { tr } = useLanguage();
+  const { maintenanceMode } = useSiteSettings();
   const { addToast } = useToast();
   const { notifications: adminNotifications, markAllRead: markAdminAlertsRead } = useNotifications(
     currentAdmin?.id,
@@ -79,7 +87,7 @@ export function AdminDashboardPage() {
     (n) => !n.is_read && (['kyc', 'dispute'].includes(n.type) || n.link === '/admin')
   ).length;
 
-  const [activeTab, setActiveTab] = useState('overview'); // overview | users | catalog | moderation | chat | audit
+  const [activeTab, setActiveTab] = useState('overview'); // overview | users | catalog | moderation | chat | audit | settings
   const [profiles, setProfiles] = useState([]);
   const [items, setItems] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -112,6 +120,8 @@ export function AdminDashboardPage() {
   const [actionUserTarget, setActionUserTarget] = useState(null); // { profile, mode: 'suspend' | 'edit_profile' }
   const [actionNote, setActionNote] = useState('');
   const [busyUserAction, setBusyUserAction] = useState(false);
+  const [resetPasswordTarget, setResetPasswordTarget] = useState(null);
+  const [sendingResetUserId, setSendingResetUserId] = useState(null);
 
   // Admin Stealth Chat state
   const [chatTargetUser, setChatTargetUser] = useState(null);
@@ -626,6 +636,38 @@ export function AdminDashboardPage() {
     });
   };
 
+  const handleConfirmSendPasswordReset = async () => {
+    const target = resetPasswordTarget;
+    const targetEmail = target?.email?.trim();
+    if (!supabase || !targetEmail || sendingResetUserId) return;
+
+    setSendingResetUserId(target.id);
+    const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, {
+      redirectTo: `${window.location.origin}/auth?type=recovery`,
+    });
+    setSendingResetUserId(null);
+    setResetPasswordTarget(null);
+
+    if (error) {
+      addToast({
+        title: tr('Could not send password reset', 'Échec d’envoi du lien', 'تعذر إرسال رابط إعادة التعيين'),
+        description: error.message,
+        type: 'error',
+      });
+      return;
+    }
+
+    await logAudit('ADMIN_SEND_PASSWORD_RESET', 'profile', target.id, {
+      email: targetEmail,
+    });
+    await loadAll();
+    addToast({
+      title: tr('Password reset link sent!', 'Lien de réinitialisation envoyé !', 'تم إرسال رابط إعادة تعيين كلمة المرور!'),
+      description: targetEmail,
+      type: 'success',
+    });
+  };
+
   // KPIs
   const activeUsersCount = profiles.filter((p) => p.account_status !== 'suspended').length;
   const activeItemsCount = items.filter((i) => i.status === 'available').length;
@@ -694,6 +736,20 @@ export function AdminDashboardPage() {
     return `${p.full_name} ${p.email} ${p.city}`.toLowerCase().includes(q);
   });
 
+  const getKycStatusLabel = (status) => {
+    const normalized = String(status || 'unverified').toLowerCase();
+    if (['approved', 'verified'].includes(normalized)) {
+      return tr('KYC: Verified', 'KYC : Vérifié', 'التوثيق: موثق');
+    }
+    if (normalized === 'pending') {
+      return tr('KYC: Pending', 'KYC : En attente', 'التوثيق: قيد المراجعة');
+    }
+    if (normalized === 'rejected') {
+      return tr('KYC: Rejected', 'KYC : Refusé', 'التوثيق: مرفوض');
+    }
+    return tr('KYC: Unverified', 'KYC : Non vérifié', 'التوثيق: غير موثق');
+  };
+
   const tabs = [
     { id: 'overview', label: tr('Overview & KYC', 'Vue & KYC', 'نظرة عامة والتوثيق'), icon: LayoutDashboard, badge: kycQueue.length },
     { id: 'users', label: tr('Users', 'Utilisateurs', 'المستخدمون'), icon: Users, badge: profiles.length },
@@ -701,6 +757,7 @@ export function AdminDashboardPage() {
     { id: 'moderation', label: tr('Reports & Disputes', 'Signalements & Litiges', 'البلاغات والنزاعات'), icon: Flag, badge: openModerationCount },
     { id: 'chat', label: tr('Support Chat', 'Chat Direct', 'المحادثة المباشرة'), icon: MessageSquare, badge: 0 },
     { id: 'audit', label: tr('Audit Log', 'Journal d’Audit', 'سجل الرقابة'), icon: ClipboardList, badge: 0 },
+    { id: 'settings', label: tr('Settings', 'Paramètres', 'الإعدادات'), icon: Settings, badge: 0, alertDot: maintenanceMode },
   ];
 
   return (
@@ -727,10 +784,10 @@ export function AdminDashboardPage() {
             </button>
           )}
           <span className="rounded-full glass-pill px-3 py-1 text-emerald-400">
-            {tr('Escrow:', 'Séquestre :', 'الضمان:')} {escrowVolume.toLocaleString()} MAD
+            {tr('Escrow:', 'Séquestre :', 'الضمان:')} {escrowVolume.toLocaleString()} {tr('MAD', 'MAD', 'درهم')}
           </span>
           <span className="rounded-full glass-pill px-3 py-1 text-[#F97316]">
-            {tr('15% Fee:', 'Comm. 15% :', 'العمولة:')} {commissionRevenue.toLocaleString()} MAD
+            {tr('15% Fee:', 'Comm. 15% :', 'العمولة:')} {commissionRevenue.toLocaleString()} {tr('MAD', 'MAD', 'درهم')}
           </span>
         </div>
       </div>
@@ -778,6 +835,15 @@ export function AdminDashboardPage() {
                 )}
                 <Icon className="relative z-10 w-3.5 h-3.5" />
                 <span className="relative z-10">{tb.label}</span>
+                {tb.alertDot && (
+                  <span
+                    aria-label="Maintenance mode active"
+                    className="relative z-10 flex h-2 w-2"
+                  >
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
+                  </span>
+                )}
                 {tb.badge > 0 && (
                   <span className={`relative z-10 px-1.5 py-0.5 rounded-full text-[10px] font-mono ${active ? 'bg-white/20 text-white' : 'bg-[#E84393]/20 text-[#E84393]'}`}>
                     {tb.badge}
@@ -789,10 +855,13 @@ export function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* TAB 1: Overview (Maintenance Control + KYC Queue + Disputes) */}
+      {/* TAB 1: Overview (Status Strip + KYC Queue + Disputes) */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
-          <MaintenanceControlCard onAfterChange={loadAll} />
+          <MaintenanceStatusStrip
+            onManageSettings={() => setActiveTab('settings')}
+            onAfterChange={loadAll}
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Pending KYC Queue */}
@@ -996,7 +1065,7 @@ export function AdminDashboardPage() {
                       </td>
                       <td className="py-2.5 px-3 font-mono text-slate-400">
                         <div>{p.email}</div>
-                        {p.phone && <div className="text-[10px]">{p.phone}</div>}
+                        {p.phone && <div dir="ltr" className="text-[10px] inline-block">{p.phone}</div>}
                       </td>
                       <td className="py-2.5 px-3">
                         <select
@@ -1010,9 +1079,9 @@ export function AdminDashboardPage() {
                           }
                           className="rounded-lg bg-slate-100 dark:bg-[#090B10] border border-slate-200 dark:border-white/10 px-2 py-1 text-xs disabled:opacity-50"
                         >
-                          <option value="user">user</option>
-                          <option value="business">business</option>
-                          <option value="admin">admin</option>
+                          <option value="user">{tr('user', 'utilisateur', 'مستخدم')}</option>
+                          <option value="business">{tr('business', 'entreprise', 'شركة / متجر')}</option>
+                          <option value="admin">{tr('admin', 'admin', 'مشرف')}</option>
                         </select>
                       </td>
                       <td className="py-2.5 px-3 font-mono space-y-1">
@@ -1021,8 +1090,8 @@ export function AdminDashboardPage() {
                             {isSuspended ? tr('Suspended', 'Suspendu', 'معلق') : tr('Active', 'Actif', 'نشط')}
                           </span>
                         </div>
-                        <div className={`text-[10px] capitalize ${isApproved ? 'text-emerald-400' : 'text-amber-400'}`}>
-                          KYC: {p.kyc_status}
+                        <div className={`text-[10px] ${isApproved ? 'text-emerald-400' : 'text-amber-400'}`}>
+                          {getKycStatusLabel(p.kyc_status)}
                         </div>
                       </td>
                       <td className="py-2.5 ps-3">
@@ -1055,6 +1124,22 @@ export function AdminDashboardPage() {
                           >
                             <Edit3 className="w-3 h-3" /> {tr('Req Edit', 'Modif.', 'طلب تعديل')}
                           </button>
+
+                          {p.email && (
+                            <button
+                              type="button"
+                              disabled={sendingResetUserId === p.id}
+                              onClick={() => setResetPasswordTarget(p)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500 hover:text-white px-2 py-1 text-[11px] font-bold transition-colors disabled:opacity-50"
+                            >
+                              {sendingResetUserId === p.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <KeyRound className="w-3 h-3" />
+                              )}
+                              <span>{tr('Reset Password', 'Réinitialiser MDP', 'إعادة تعيين كلمة المرور')}</span>
+                            </button>
+                          )}
 
                           {p.id !== currentAdmin?.id && (
                             isSuspended ? (
@@ -1197,7 +1282,9 @@ export function AdminDashboardPage() {
                           <span className="font-medium text-slate-700 dark:text-slate-200">{poster?.full_name || 'User'}</span>
                           <span className="block text-[10px] font-mono">{item.city}</span>
                         </td>
-                        <td className="py-2.5 px-3 font-mono whitespace-nowrap">{item.daily_price_mad} MAD</td>
+                        <td className="py-2.5 px-3 font-mono whitespace-nowrap">
+                          {item.daily_price_mad} {tr('MAD', 'MAD', 'درهم')}
+                        </td>
                         <td className="py-2.5 px-3">
                           <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${getItemStatusMeta(item.status, tr).badgeClass}`}>
                             {getItemStatusMeta(item.status, tr).label}
@@ -1285,7 +1372,9 @@ export function AdminDashboardPage() {
                           {renter?.full_name || 'Renter'} → {owner?.full_name || 'Owner'}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[11px]">{b.start_date} → {b.end_date}</td>
-                        <td className="py-2.5 px-3 font-mono font-bold">{b.total_paid_mad} MAD</td>
+                        <td className="py-2.5 px-3 font-mono font-bold whitespace-nowrap">
+                          {b.total_paid_mad} {tr('MAD', 'MAD', 'درهم')}
+                        </td>
                         <td className="py-2.5 ps-3">
                           <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase">
                             {(b.status || '').replace('_', ' ')}
@@ -1551,11 +1640,16 @@ export function AdminDashboardPage() {
                         {log.target_type} • {log.target_id.slice(0, 12)}
                       </span>
                     </div>
-                    <p className="text-[11px] font-mono text-slate-400">
-                      {log.admin_email} {log.details ? `• ${JSON.stringify(log.details)}` : ''}
-                    </p>
+                    <div className="text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-1.5">
+                      <span dir="ltr">{log.admin_email}</span>
+                      {log.details && (
+                        <span dir="ltr" className="text-left break-all text-slate-500 dark:text-slate-400">
+                          • {JSON.stringify(log.details)}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <span className="text-[10px] font-mono text-slate-400">
+                  <span dir="ltr" className="text-[10px] font-mono text-slate-400 tabular-nums text-left">
                     {log.created_at ? new Date(log.created_at).toLocaleString() : ''}
                   </span>
                 </div>
@@ -1563,6 +1657,15 @@ export function AdminDashboardPage() {
             </div>
           )}
         </SpotlightCard>
+      )}
+
+      {/* TAB 7: Platform & Maintenance Settings */}
+      {activeTab === 'settings' && (
+        <div className="space-y-6">
+          <MaintenanceControlCard onAfterChange={loadAll} />
+          <AiConciergeSettingsCard onAfterChange={loadAll} />
+          <PlatformSettingsCard onAfterChange={loadAll} />
+        </div>
       )}
 
       {/* User Suspend / Request Profile Edit Drawer */}
@@ -1661,7 +1764,9 @@ export function AdminDashboardPage() {
                 </div>
                 <p className="text-sm text-slate-700 dark:text-slate-200">{inspectItem.description}</p>
                 <div className="pt-2 flex flex-wrap gap-2 text-[11px]">
-                  <span className="rounded-full bg-white/10 px-2.5 py-0.5">{inspectItem.daily_price_mad} MAD/d</span>
+                  <span className="rounded-full bg-white/10 px-2.5 py-0.5">
+                    {inspectItem.daily_price_mad} {tr('MAD/d', 'MAD/j', 'درهم/يوم')}
+                  </span>
                   <span className="rounded-full bg-white/10 px-2.5 py-0.5">{inspectItem.city} • {inspectItem.neighborhood}</span>
                   <Link to={`/items/${inspectItem.id}`} className="inline-flex items-center gap-1 text-[#E84393] font-semibold hover:underline ms-auto">
                     {tr('Open Public Page', 'Voir page publique', 'عرض الصفحة العامة')} <ExternalLink className="w-3 h-3" />
@@ -1684,7 +1789,11 @@ export function AdminDashboardPage() {
                     </button>
                   </div>
                   <p className="flex items-center gap-1.5 font-mono text-slate-400"><Mail className="w-3.5 h-3.5" /> {poster.email}</p>
-                  {poster.phone && <p className="flex items-center gap-1.5 font-mono text-slate-400"><Phone className="w-3.5 h-3.5" /> {poster.phone}</p>}
+                  {poster.phone && (
+                    <p className="flex items-center gap-1.5 font-mono text-slate-400">
+                      <Phone className="w-3.5 h-3.5" /> <span dir="ltr">{poster.phone}</span>
+                    </p>
+                  )}
                   <p className="flex items-center gap-1.5 text-slate-400"><MapPin className="w-3.5 h-3.5" /> {poster.city}</p>
                 </div>
               )}
@@ -1735,6 +1844,74 @@ export function AdminDashboardPage() {
         onDecision={handleKycDecision}
         busy={kycBusy}
       />
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {resetPasswordTarget && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => !sendingResetUserId && setResetPasswordTarget(null)}
+                className="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: 12 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-3xl border border-sky-500/35 bg-white dark:bg-[#12151E] shadow-2xl p-6 space-y-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
+                      <KeyRound className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="font-display font-extrabold text-lg text-slate-900 dark:text-white">
+                        {tr('Send Password Reset Link?', 'Envoyer un lien de réinitialisation ?', 'إرسال رابط إعادة تعيين كلمة المرور؟')}
+                      </h3>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {tr(
+                          'Send a secure password recovery link to',
+                          'Envoyer un lien sécurisé de réinitialisation de mot de passe à',
+                          'إرسال رابط استعادة كلمة المرور الآمن إلى'
+                        )}{' '}
+                        <span dir="ltr" className="font-mono font-bold text-slate-900 dark:text-white">
+                          {resetPasswordTarget.email}
+                        </span>
+                        {tr('?', ' ?', '؟')}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={Boolean(sendingResetUserId)}
+                      onClick={handleConfirmSendPasswordReset}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-loop-gradient py-2.5 px-4 text-xs font-bold text-white shadow-glow disabled:opacity-50"
+                    >
+                      {sendingResetUserId ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
+                      {sendingResetUserId
+                        ? tr('Sending...', 'Envoi...', 'جاري الإرسال...')
+                        : tr('Send Reset Link', 'Envoyer le lien', 'إرسال الرابط')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(sendingResetUserId)}
+                      onClick={() => setResetPasswordTarget(null)}
+                      className="rounded-xl glass-pill px-4 py-2.5 text-xs font-semibold"
+                    >
+                      {tr('Cancel', 'Annuler', 'إلغاء')}
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }

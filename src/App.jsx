@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ThemeProvider } from './context/ThemeContext';
@@ -238,6 +238,7 @@ function OAuthRedirectHandler() {
     oauthRedirectReady,
     consumeOAuthRedirect,
     passwordRecovery,
+    clearPasswordRecovery,
     authCallbackNotice,
     consumeAuthCallbackNotice,
     refreshProfile,
@@ -247,6 +248,7 @@ function OAuthRedirectHandler() {
   const { tr } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
+  const prevPathnameRef = useRef(location.pathname);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -265,10 +267,22 @@ function OAuthRedirectHandler() {
   }, [location.search, location.hash, consumeOAuthRedirect, consumeAuthCallbackNotice, addToast, tr, navigate]);
 
   useEffect(() => {
-    if (!loading && passwordRecovery && location.pathname !== '/auth') {
+    const prevPath = prevPathnameRef.current;
+    prevPathnameRef.current = location.pathname;
+
+    if (loading || !passwordRecovery) return;
+
+    // If user intentionally navigated away from /auth (e.g. clicking navbar links), exit recovery mode cleanly
+    if (prevPath === '/auth' && location.pathname !== '/auth') {
+      clearPasswordRecovery();
+      return;
+    }
+
+    // Redirect once into /auth?type=recovery when landing directly on another route with recovery active
+    if (prevPath !== '/auth' && location.pathname !== '/auth') {
       navigate('/auth?type=recovery', { replace: true });
     }
-  }, [loading, passwordRecovery, location.pathname, navigate]);
+  }, [loading, passwordRecovery, clearPasswordRecovery, location.pathname, navigate]);
 
   useEffect(() => {
     if (loading || !authCallbackNotice || authCallbackNotice.type === 'error') return;

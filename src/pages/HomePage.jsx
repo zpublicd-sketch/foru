@@ -28,6 +28,7 @@ import { SpotlightCard } from '../components/ui/SpotlightCard';
 import { AnimatedCounter } from '../components/ui/AnimatedCounter';
 import { ModernSelect } from '../components/ui/ModernSelect';
 import { useUI } from '../context/UIContext';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 import { useLanguage } from '../context/LanguageContext';
 import { CATEGORIES, COMMISSION_RATE, SUBSCRIPTION_PACKS, computeSmartPricing, getCategoryDisplay, getPackDisplay } from '../utils/loopaLogic';
 
@@ -80,6 +81,7 @@ const CATEGORY_ICONS = {
 export function HomePage() {
   const prefersReduced = useReducedMotion();
   const { openAI } = useUI();
+  const { aiEnabled } = useSiteSettings();
   const { lang, t, tr } = useLanguage();
 
   // Interactive Owner Earnings Estimator State
@@ -445,9 +447,15 @@ export function HomePage() {
             </h4>
             <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
               {tr('Real-time locked dates synced via Supabase Realtime plus our ', 'Dates synchronisées en temps réel plus notre ', 'تواريخ متزامنة لحظياً مع مساعدنا ')}
-              <button type="button" onClick={openAI} className="text-[#E84393] font-semibold underline">
-                {tr('LOOPA AI Concierge', 'Concierge LOOPA IA', 'مساعد LOOPA الذكي')}
-              </button>.
+              {aiEnabled ? (
+                <button type="button" onClick={openAI} className="text-[#E84393] font-semibold underline">
+                  {tr('LOOPA AI Concierge', 'Concierge LOOPA IA', 'مساعد LOOPA الذكي')}
+                </button>
+              ) : (
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  {tr('LOOPA AI Concierge', 'Concierge LOOPA IA', 'مساعد LOOPA الذكي')}
+                </span>
+              )}.
             </p>
           </SpotlightCard>
 

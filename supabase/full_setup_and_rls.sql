@@ -313,9 +313,16 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   maintenance_message_fr TEXT NOT NULL DEFAULT 'LOOPA effectue une maintenance planifiée pour améliorer votre expérience. Nous serons de retour très bientôt.',
   maintenance_message_ar TEXT NOT NULL DEFAULT 'تخضع منصة LOOPA حالياً لصيانة مجدولة لتقديم تجربة أفضل. سنعود للعمل قريباً.',
   estimated_return TEXT DEFAULT '',
+  whatsapp_number TEXT NOT NULL DEFAULT '+212600000000',
+  whatsapp_default_message TEXT NOT NULL DEFAULT '',
+  ai_enabled BOOLEAN NOT NULL DEFAULT TRUE,
   updated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS whatsapp_number TEXT NOT NULL DEFAULT '+212600000000';
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS whatsapp_default_message TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS ai_enabled BOOLEAN NOT NULL DEFAULT TRUE;
 
 INSERT INTO public.site_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
@@ -1083,6 +1090,62 @@ BEGIN
 END;
 $$;
 
+-- Safe Instant Wallet Payout / Withdrawal RPC
+CREATE OR REPLACE FUNCTION public.request_wallet_payout(
+  p_amount_mad NUMERIC,
+  p_rib_label TEXT DEFAULT 'Moroccan Bank Transfer (RIB)'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_amount NUMERIC(12, 2);
+  v_profile public.profiles%ROWTYPE;
+  v_new_balance NUMERIC(12, 2);
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Authentication required');
+  END IF;
+
+  IF NOT public.is_active_account() THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Account is suspended');
+  END IF;
+
+  v_amount := ROUND(COALESCE(p_amount_mad, 0), 2);
+  IF v_amount < 50 OR v_amount > 50000 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Enter a withdrawal amount between 50 MAD and 50,000 MAD.');
+  END IF;
+
+  SELECT * INTO v_profile FROM public.profiles WHERE id = auth.uid() FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Profile not found');
+  END IF;
+
+  IF v_profile.wallet_balance_mad < v_amount THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Insufficient wallet balance.');
+  END IF;
+
+  v_new_balance := ROUND(v_profile.wallet_balance_mad - v_amount, 2);
+
+  PERFORM set_config('app.bypass_profile_guard', '1', true);
+  UPDATE public.profiles SET wallet_balance_mad = v_new_balance WHERE id = auth.uid();
+
+  INSERT INTO public.transactions (user_id, type, amount_mad, points_delta, description, status)
+  VALUES (
+    auth.uid(),
+    'payout',
+    -v_amount,
+    0,
+    format('Instant payout to %s', COALESCE(NULLIF(trim(p_rib_label), ''), 'Moroccan Bank Transfer (RIB)')),
+    'completed'
+  );
+
+  RETURN jsonb_build_object('ok', true, 'new_balance', v_new_balance, 'withdrawn', v_amount);
+END;
+$$;
+
 -- Verify Handover OTP (Locked & Stage-Validated)
 CREATE OR REPLACE FUNCTION public.verify_handover_otp(p_booking_id UUID, p_otp TEXT)
 RETURNS JSONB
@@ -1436,6 +1499,217 @@ BEGIN
 
   INSERT INTO public.admin_audit_logs (admin_id, admin_email, action, target_type, target_id, details)
   VALUES (auth.uid(), COALESCE(v_admin_email, ''), 'user_delete', 'profile', p_user_id::text, jsonb_build_object('email', COALESCE(v_target_email, '')));
+
+  RETURN jsonb_build_object('ok', true);
+END;
+$$;
+
+-- Self-Service Account Deletion Eligibility Check
+CREATE OR REPLACE FUNCTION public.check_account_deletion_eligibility()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_wallet_balance NUMERIC(12, 2) := 0;
+  v_active_bookings INTEGER := 0;
+  v_held_escrow_mad NUMERIC(12, 2) := 0;
+  v_held_escrow_count INTEGER := 0;
+  v_held_tx_count INTEGER := 0;
+  v_open_disputes INTEGER := 0;
+  v_open_reports INTEGER := 0;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT COALESCE(wallet_balance_mad, 0)
+  INTO v_wallet_balance
+  FROM public.profiles
+  WHERE id = v_uid;
+
+  SELECT
+    COUNT(*),
+    COALESCE(SUM(CASE WHEN deposit_mad > 0 THEN deposit_mad ELSE 0 END), 0),
+    COUNT(*) FILTER (WHERE deposit_mad > 0)
+  INTO v_active_bookings, v_held_escrow_mad, v_held_escrow_count
+  FROM public.bookings
+  WHERE (renter_id = v_uid OR owner_id = v_uid)
+    AND status NOT IN ('completed', 'cancelled');
+
+  SELECT COUNT(*)
+  INTO v_held_tx_count
+  FROM public.transactions
+  WHERE user_id = v_uid AND status = 'held';
+
+  SELECT COUNT(*)
+  INTO v_open_disputes
+  FROM public.disputes d
+  LEFT JOIN public.bookings b ON b.id = d.booking_id
+  WHERE d.status IN ('open', 'under_review')
+    AND (d.opened_by = v_uid OR b.renter_id = v_uid OR b.owner_id = v_uid);
+
+  SELECT COUNT(*)
+  INTO v_open_reports
+  FROM public.reports r
+  LEFT JOIN public.items i ON i.id = r.target_item_id
+  WHERE r.status IN ('open', 'reviewing')
+    AND (r.reporter_id = v_uid OR r.target_user_id = v_uid OR i.owner_id = v_uid);
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'eligible', (
+      v_active_bookings = 0
+      AND v_held_escrow_mad <= 0
+      AND v_held_escrow_count = 0
+      AND v_held_tx_count = 0
+      AND v_open_disputes = 0
+      AND v_open_reports = 0
+      AND v_wallet_balance <= 0
+    ),
+    'active_bookings', v_active_bookings,
+    'held_escrow_mad', v_held_escrow_mad,
+    'held_escrow_count', GREATEST(v_held_escrow_count, v_held_tx_count),
+    'open_disputes', v_open_disputes,
+    'open_reports', v_open_reports,
+    'wallet_balance_mad', v_wallet_balance
+  );
+END;
+$$;
+
+-- Self-Service Permanent Account Deletion (with Escrow, Bookings, Disputes & Balance Safeguards)
+CREATE OR REPLACE FUNCTION public.delete_own_account()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_profile public.profiles%ROWTYPE;
+  v_wallet_balance NUMERIC(12, 2) := 0;
+  v_active_bookings INTEGER := 0;
+  v_held_escrow_mad NUMERIC(12, 2) := 0;
+  v_held_escrow_count INTEGER := 0;
+  v_held_tx_count INTEGER := 0;
+  v_open_disputes INTEGER := 0;
+  v_open_reports INTEGER := 0;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_profile FROM public.profiles WHERE id = v_uid FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Profile not found' USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_profile.role = 'admin' THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'error', 'Administrator accounts cannot be self-deleted from profile settings.'
+    );
+  END IF;
+
+  v_wallet_balance := COALESCE(v_profile.wallet_balance_mad, 0);
+
+  SELECT
+    COUNT(*),
+    COALESCE(SUM(CASE WHEN deposit_mad > 0 THEN deposit_mad ELSE 0 END), 0),
+    COUNT(*) FILTER (WHERE deposit_mad > 0)
+  INTO v_active_bookings, v_held_escrow_mad, v_held_escrow_count
+  FROM public.bookings
+  WHERE (renter_id = v_uid OR owner_id = v_uid)
+    AND status NOT IN ('completed', 'cancelled');
+
+  SELECT COUNT(*)
+  INTO v_held_tx_count
+  FROM public.transactions
+  WHERE user_id = v_uid AND status = 'held';
+
+  SELECT COUNT(*)
+  INTO v_open_disputes
+  FROM public.disputes d
+  LEFT JOIN public.bookings b ON b.id = d.booking_id
+  WHERE d.status IN ('open', 'under_review')
+    AND (d.opened_by = v_uid OR b.renter_id = v_uid OR b.owner_id = v_uid);
+
+  SELECT COUNT(*)
+  INTO v_open_reports
+  FROM public.reports r
+  LEFT JOIN public.items i ON i.id = r.target_item_id
+  WHERE r.status IN ('open', 'reviewing')
+    AND (r.reporter_id = v_uid OR r.target_user_id = v_uid OR i.owner_id = v_uid);
+
+  IF v_active_bookings > 0
+     OR v_held_escrow_mad > 0
+     OR v_held_escrow_count > 0
+     OR v_held_tx_count > 0
+     OR v_open_disputes > 0
+     OR v_open_reports > 0
+     OR v_wallet_balance > 0 THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'error', 'Please settle active bookings, held escrow deposits, open disputes/reports, and withdraw any remaining wallet balance before deleting your account.',
+      'active_bookings', v_active_bookings,
+      'held_escrow_mad', v_held_escrow_mad,
+      'held_escrow_count', GREATEST(v_held_escrow_count, v_held_tx_count),
+      'open_disputes', v_open_disputes,
+      'open_reports', v_open_reports,
+      'wallet_balance_mad', v_wallet_balance
+    );
+  END IF;
+
+  -- Clean up & anonymize dependent rows in dependency order to satisfy all foreign key constraints
+  DELETE FROM public.favorites
+  WHERE user_id = v_uid
+     OR item_id IN (SELECT id FROM public.items WHERE owner_id = v_uid);
+
+  DELETE FROM public.notifications WHERE user_id = v_uid;
+  DELETE FROM public.subscriptions WHERE user_id = v_uid;
+
+  DELETE FROM public.condition_logs
+  WHERE uploaded_by = v_uid
+     OR booking_id IN (SELECT id FROM public.bookings WHERE renter_id = v_uid OR owner_id = v_uid);
+
+  DELETE FROM public.messages WHERE sender_id = v_uid OR receiver_id = v_uid;
+  DELETE FROM public.conversations WHERE participant_a = v_uid OR participant_b = v_uid;
+
+  DELETE FROM public.reviews
+  WHERE reviewer_id = v_uid
+     OR reviewee_id = v_uid
+     OR item_id IN (SELECT id FROM public.items WHERE owner_id = v_uid);
+
+  UPDATE public.reports SET resolved_by = NULL WHERE resolved_by = v_uid;
+  DELETE FROM public.reports
+  WHERE reporter_id = v_uid
+     OR target_user_id = v_uid
+     OR target_item_id IN (SELECT id FROM public.items WHERE owner_id = v_uid);
+
+  UPDATE public.disputes SET resolved_by = NULL WHERE resolved_by = v_uid;
+  DELETE FROM public.disputes
+  WHERE opened_by = v_uid
+     OR booking_id IN (SELECT id FROM public.bookings WHERE renter_id = v_uid OR owner_id = v_uid);
+
+  DELETE FROM public.transactions WHERE user_id = v_uid;
+  UPDATE public.transactions
+  SET booking_id = NULL
+  WHERE booking_id IN (SELECT id FROM public.bookings WHERE renter_id = v_uid OR owner_id = v_uid);
+
+  DELETE FROM public.bookings WHERE renter_id = v_uid OR owner_id = v_uid;
+  DELETE FROM public.items WHERE owner_id = v_uid;
+
+  UPDATE public.support_tickets
+  SET user_id = NULL, email = 'deleted@loopa.local'
+  WHERE user_id = v_uid;
+
+  UPDATE public.admin_audit_logs SET admin_id = NULL WHERE admin_id = v_uid;
+  UPDATE public.site_settings SET updated_by = NULL WHERE updated_by = v_uid;
+
+  DELETE FROM public.profiles WHERE id = v_uid;
+  DELETE FROM auth.users WHERE id = v_uid;
 
   RETURN jsonb_build_object('ok', true);
 END;
@@ -2085,11 +2359,16 @@ GRANT EXECUTE ON FUNCTION public.report_item_to_admin(UUID, TEXT) TO authenticat
 GRANT EXECUTE ON FUNCTION public.check_item_has_open_report(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_booking_otps(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.top_up_wallet(NUMERIC, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.request_wallet_payout(NUMERIC, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.verify_handover_otp(UUID, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.verify_return_otp(UUID, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.resolve_dispute_with_escrow(UUID, TEXT, TEXT, NUMERIC, NUMERIC) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.convert_loopa_points(INTEGER) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_delete_account(UUID) TO authenticated;
+REVOKE ALL ON FUNCTION public.check_account_deletion_eligibility() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.check_account_deletion_eligibility() TO authenticated;
+REVOKE ALL ON FUNCTION public.delete_own_account() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_own_account() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.complete_resell_purchase(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.activate_pack_with_wallet(TEXT, TEXT, NUMERIC, JSONB) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.create_booking_with_wallet(UUID, DATE, DATE, INTEGER, NUMERIC, NUMERIC, BOOLEAN, NUMERIC, NUMERIC, NUMERIC, NUMERIC, INTEGER, TEXT, TEXT, TEXT, BOOLEAN, JSONB) TO authenticated;

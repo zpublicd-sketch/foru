@@ -1,6 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bookmark,
   Compass,
@@ -43,8 +42,14 @@ export function MarketplacePage() {
   const [deliveryOnly, setDeliveryOnly] = useState(false);
   const [resellOnly, setResellOnly] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
+  const ITEMS_PER_PAGE = 6;
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'split'
   const [selectedPinId, setSelectedPinId] = useState(null);
+  const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
+
+  useEffect(() => {
+    setVisibleCount(ITEMS_PER_PAGE);
+  }, [query, category, city, neighborhood, maxPrice, instantOnly, dealsOnly, verifiedOnly, deliveryOnly, resellOnly, savedOnly]);
 
   const cityObj = MOROCCAN_CITIES.find((c) => c.name === city);
 
@@ -70,7 +75,37 @@ export function MarketplacePage() {
     });
   }, [items, category, city, neighborhood, maxPrice, instantOnly, dealsOnly, verifiedOnly, deliveryOnly, resellOnly, savedOnly, favoriteSet, query]);
 
+  const visibleItems = useMemo(
+    () => filteredItems.slice(0, visibleCount),
+    [filteredItems, visibleCount]
+  );
+  const hasMoreItems = visibleCount < filteredItems.length;
   const activePinItem = filteredItems.find((i) => i.id === selectedPinId) || filteredItems[0] || null;
+
+  const renderPaginationControls = () => {
+    if (filteredItems.length === 0) return null;
+    const remaining = Math.max(0, filteredItems.length - visibleItems.length);
+    return (
+      <div className="pt-2 flex flex-col items-center gap-3">
+        <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
+          {tr(
+            `Showing ${visibleItems.length} of ${filteredItems.length} items`,
+            `Affichage de ${visibleItems.length} sur ${filteredItems.length} articles`,
+            `عرض ${visibleItems.length} من أصل ${filteredItems.length} منتج`
+          )}
+        </p>
+        {hasMoreItems && (
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + ITEMS_PER_PAGE)}
+            className="rounded-full bg-loop-gradient px-6 py-2.5 text-xs sm:text-sm font-bold text-white shadow-glow hover:brightness-110 active:brightness-95 transition-all"
+          >
+            {tr('View More', 'Voir plus', 'عرض المزيد')} (+{Math.min(ITEMS_PER_PAGE, remaining)})
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
@@ -281,19 +316,20 @@ export function MarketplacePage() {
             </div>
           </SpotlightCard>
         ) : (
-          <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            <AnimatePresence>
-              {filteredItems.map((item) => (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {visibleItems.map((item) => (
                 <ItemCard key={item.id} item={item} />
               ))}
-            </AnimatePresence>
-          </motion.div>
+            </div>
+            {renderPaginationControls()}
+          </div>
         )
       ) : (
-        /* Airbnb-Style Split Map + Listings View (renders map even when 0 matches) */
+        /* Airbnb-Style Split Map + Listings View (Map on top for mobile/tablet, side-by-side on desktop) */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {filteredItems.length === 0 ? (
-            <div className="lg:col-span-7">
+            <div className="order-2 lg:order-1 lg:col-span-7">
               <SpotlightCard className="p-10 text-center">
                 <p className="font-display font-bold text-lg text-slate-900 dark:text-white">
                   {t('noMatchingGear')}
@@ -326,22 +362,29 @@ export function MarketplacePage() {
               </SpotlightCard>
             </div>
           ) : (
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {filteredItems.map((item) => (
-                <div
-                  key={item.id}
-                  onMouseEnter={() => setSelectedPinId(item.id)}
-                  className={selectedPinId === item.id ? 'ring-2 ring-[#E84393] rounded-3xl' : ''}
-                >
-                  <ItemCard item={item} compact />
-                </div>
-              ))}
+            <div className="order-2 lg:order-1 lg:col-span-7 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {visibleItems.map((item) => (
+                  <div
+                    key={item.id}
+                    onMouseEnter={() => setSelectedPinId(item.id)}
+                    className={selectedPinId === item.id ? 'ring-2 ring-[#E84393] rounded-3xl' : ''}
+                  >
+                    <ItemCard item={item} compact />
+                  </div>
+                ))}
+              </div>
+              {renderPaginationControls()}
             </div>
           )}
 
-          {/* Interactive Neighborhood Map Panel */}
-          <div className="lg:col-span-5 sticky top-24">
-            <SpotlightCard className="h-[580px]" innerClassName="p-4 flex flex-col justify-between relative overflow-hidden">
+          {/* Interactive Neighborhood Map Panel (top on mobile/tablet, sticky right column on desktop) */}
+          <div className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-24">
+            <SpotlightCard
+              className="h-[440px] sm:h-[500px] lg:h-[580px]"
+              innerClassName="p-4 flex flex-col justify-between relative overflow-hidden"
+              hoverLift={false}
+            >
               <div className="flex items-center justify-between gap-2 z-10">
                 <div className="min-w-0">
                   <p className="text-[11px] font-mono uppercase tracking-wider text-[#F97316]">
