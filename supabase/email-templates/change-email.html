@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="supported-color-schemes" content="dark" />
+  <title>Confirm your new email — LOOPA</title>
+</head>
+<body style="margin:0;padding:0;background-color:#0B0D14;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0B0D14;width:100%;margin:0;padding:0;">
+    <tr>
+      <td align="center" style="padding:36px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;width:100%;background-color:#131622;border:1px solid #23283B;border-radius:16px;overflow:hidden;">
+          <!-- Top Coral Accent Strip -->
+          <tr>
+            <td style="height:4px;background-color:#FF5A5F;line-height:4px;font-size:4px;">&nbsp;</td>
+          </tr>
+          <!-- Header / Brand Wordmark -->
+          <tr>
+            <td align="center" style="padding:32px 32px 16px 32px;">
+              <a href="{{ .SiteURL }}" target="_blank" style="text-decoration:none;display:inline-block;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="background-color:#FF5A5F;width:10px;height:10px;border-radius:50%;font-size:1px;line-height:1px;">&nbsp;</td>
+                    <td style="padding-left:10px;font-size:22px;font-weight:800;letter-spacing:0.14em;color:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">LOOPA</td>
+                  </tr>
+                </table>
+              </a>
+              <p style="margin:8px 0 0 0;font-size:11px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#94A3B8;">
+                Peer-to-Peer Rental Marketplace in Morocco
+              </p>
+            </td>
+          </tr>
+          <!-- Main Body -->
+          <tr>
+            <td style="padding:12px 32px 28px 32px;">
+              <h1 style="margin:0 0 14px 0;font-size:22px;line-height:1.3;font-weight:700;color:#FFFFFF;text-align:center;">
+                Confirm your new email address
+              </h1>
+              <p style="margin:0 0 18px 0;font-size:15px;line-height:1.65;color:#CBD5E1;text-align:center;">
+                You requested to update your LOOPA account email address:
+              </p>
+              <!-- Email Change Summary Card -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0E111B;border:1px solid #2A3147;border-radius:12px;margin-bottom:24px;">
+                <tr>
+                  <td style="padding:14px 18px;font-size:13px;line-height:1.7;color:#94A3B8;text-align:center;">
+                    <span style="display:block;">Current email: <strong style="color:#CBD5E1;">{{ .Email }}</strong></span>
+                    <span style="display:block;margin-top:4px;">New email: <strong style="color:#FFFFFF;">{{ .NewEmail }}</strong></span>
+                  </td>
+                </tr>
+              </table>
+              <!-- Primary CTA Button -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" style="padding:4px 0 24px 0;">
+                    <a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;background-color:#FF5A5F;color:#FFFFFF;font-size:15px;font-weight:700;text-decoration:none;padding:14px 30px;border-radius:10px;">
+                      Confirm New Email
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0 0 18px 0;font-size:13px;line-height:1.55;color:#94A3B8;text-align:center;">
+                If you did not request this email change, do not click the button above and consider updating your password right away.
+              </p>
+              <!-- Fallback Link -->
+              <p style="margin:18px 0 6px 0;font-size:12px;line-height:1.5;color:#64748B;text-align:center;">
+                Button not working? Copy and paste this link into your browser:
+              </p>
+              <p style="margin:0;font-size:12px;line-height:1.5;text-align:center;word-break:break-all;">
+                <a href="{{ .ConfirmationURL }}" target="_blank" style="color:#FF5A5F;text-decoration:underline;">{{ .ConfirmationURL }}</a>
+              </p>
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td style="padding:18px 32px 26px 32px;border-top:1px solid #1E2436;text-align:center;">
+              <p style="margin:0 0 6px 0;font-size:12px;color:#94A3B8;">
+                LOOPA &bull; Morocco &bull; Need help? Reply to this email
+              </p>
+              <p style="margin:0;font-size:11px;color:#64748B;">
+                <a href="{{ .SiteURL }}" target="_blank" style="color:#94A3B8;text-decoration:none;">{{ .SiteURL }}</a>
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

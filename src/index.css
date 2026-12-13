@@ -1,0 +1,410 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    color-scheme: light;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  html[lang="ar"],
+  html[lang="ar"] body,
+  html[lang="ar"] .font-display {
+    font-family: 'Cairo', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Strip ugly browser-default number spinner arrows site-wide */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+}
+
+@layer components {
+  .loopa-input {
+    @apply w-full rounded-2xl bg-slate-50/90 dark:bg-[#0D1017]/90 border border-slate-200/90 dark:border-white/10 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all duration-200 hover:border-slate-300 dark:hover:border-white/20 focus:outline-none focus:bg-white dark:focus:bg-[#121622] focus:border-[#E84393]/70 focus:ring-4 focus:ring-[#E84393]/15 disabled:opacity-50;
+  }
+
+  .loopa-range {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    --range-dir: 90deg;
+    --range-track: rgba(148, 163, 184, 0.28);
+    height: 8px;
+    border-radius: 9999px;
+    background: linear-gradient(
+      var(--range-dir),
+      #E84393 0%,
+      #F97316 var(--range-pct, 0%),
+      var(--range-track) var(--range-pct, 0%)
+    );
+    cursor: pointer;
+    outline: none;
+  }
+
+  html[dir="rtl"] .loopa-range {
+    --range-dir: 270deg;
+  }
+
+  html.dark .loopa-range {
+    --range-track: rgba(255, 255, 255, 0.14);
+  }
+
+  .loopa-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #E84393 0%, #F97316 100%);
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 10px rgba(232, 67, 147, 0.45);
+    cursor: pointer;
+    transition: box-shadow 0.2s ease, filter 0.2s ease;
+  }
+
+  .loopa-range::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 0 4px rgba(232, 67, 147, 0.22), 0 2px 12px rgba(232, 67, 147, 0.65);
+    filter: brightness(1.08);
+  }
+
+  .loopa-range::-moz-range-track {
+    background: transparent;
+    border: none;
+    height: 8px;
+  }
+
+  .loopa-range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #E84393 0%, #F97316 100%);
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 10px rgba(232, 67, 147, 0.45);
+    cursor: pointer;
+    transition: box-shadow 0.2s ease, filter 0.2s ease;
+  }
+
+  .loopa-range::-moz-range-thumb:hover {
+    box-shadow: 0 0 0 4px rgba(232, 67, 147, 0.22), 0 2px 12px rgba(232, 67, 147, 0.65);
+    filter: brightness(1.08);
+  }
+
+  .btn-loop-primary {
+    @apply transition-all duration-200 hover:brightness-110 hover:shadow-[0_0_28px_rgba(232,67,147,0.55)] active:brightness-95 disabled:hover:brightness-100;
+  }
+
+  .btn-loop-secondary {
+    @apply transition-all duration-200 hover:border-[#E84393]/60 hover:bg-slate-100/90 dark:hover:bg-white/[0.12] hover:text-[#E84393] dark:hover:text-white hover:shadow-[0_0_20px_rgba(232,67,147,0.18)] active:brightness-95;
+  }
+}
+
+@layer utilities {
+  .text-loop-gradient {
+    background: linear-gradient(135deg, #E84393 0%, #F97316 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .glass-panel {
+    @apply bg-white/80 dark:bg-[#171A23]/75 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-glass-light dark:shadow-glass;
+  }
+
+  .glass-pill {
+    @apply bg-white/85 dark:bg-[#171A23]/80 backdrop-blur-2xl border border-slate-200/90 dark:border-white/10;
+  }
+
+  .hairline-border {
+    @apply border border-slate-200/80 dark:border-white/10;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  html[dir="rtl"] .rtl-flip {
+    transform: scaleX(-1);
+  }
+}
+
+/* ============================================================================
+   LOOPA Interactive Leaflet Map (Dark Tiles Filter + Un-Inverted Pins & Popups)
+   ============================================================================ */
+.loopa-leaflet-shell {
+  isolation: isolate;
+  z-index: 0;
+}
+
+.loopa-leaflet-shell .leaflet-pane {
+  z-index: 10 !important;
+}
+
+.loopa-leaflet-shell .leaflet-top,
+.loopa-leaflet-shell .leaflet-bottom {
+  z-index: 20 !important;
+}
+
+.loopa-map-dark {
+  background: #0d1017;
+}
+
+.loopa-map-dark .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
+
+.loopa-leaflet-shell .leaflet-control-zoom {
+  border: 1px solid rgba(148, 163, 184, 0.25) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25) !important;
+}
+
+.loopa-leaflet-shell .leaflet-control-zoom a {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #0f172a !important;
+  border-color: rgba(148, 163, 184, 0.2) !important;
+  width: 28px !important;
+  height: 28px !important;
+  line-height: 28px !important;
+}
+
+html.dark .loopa-leaflet-shell .leaflet-control-zoom a {
+  background: rgba(17, 20, 29, 0.92) !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.loopa-leaflet-shell .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.78) !important;
+  color: #475569 !important;
+  font-size: 9px !important;
+  padding: 1px 6px !important;
+  border-top-left-radius: 8px;
+}
+
+html.dark .loopa-leaflet-shell .leaflet-control-attribution {
+  background: rgba(13, 16, 23, 0.8) !important;
+  color: #94a3b8 !important;
+}
+
+html.dark .loopa-leaflet-shell .leaflet-control-attribution a {
+  color: #f97316 !important;
+}
+
+.loopa-price-marker-wrapper,
+.loopa-user-marker-wrapper {
+  background: transparent !important;
+  border: none !important;
+}
+
+.loopa-price-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1.5px solid rgba(232, 67, 147, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+html.dark .loopa-price-pin {
+  background: #171a23;
+  color: #ffffff;
+  border-color: rgba(232, 67, 147, 0.8);
+}
+
+.loopa-price-pin:hover {
+  transform: scale(1.08);
+  border-color: #f97316;
+  box-shadow: 0 8px 22px rgba(232, 67, 147, 0.45);
+}
+
+.loopa-price-pin.is-selected {
+  background: linear-gradient(135deg, #e84393 0%, #f97316 100%) !important;
+  color: #ffffff !important;
+  border-color: #ffffff !important;
+  transform: scale(1.1);
+  box-shadow: 0 0 0 4px rgba(232, 67, 147, 0.3), 0 10px 24px rgba(232, 67, 147, 0.55);
+}
+
+.loopa-pin-cur {
+  font-size: 9px;
+  opacity: 0.85;
+}
+
+.loopa-user-pulse {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #10b981;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.3);
+}
+
+.loopa-leaflet-popup .leaflet-popup-content-wrapper {
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  border-radius: 18px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+  padding: 2px;
+}
+
+html.dark .loopa-leaflet-popup .leaflet-popup-content-wrapper {
+  background: rgba(17, 20, 29, 0.96);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+}
+
+.loopa-leaflet-popup .leaflet-popup-tip {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+html.dark .loopa-leaflet-popup .leaflet-popup-tip {
+  background: rgba(17, 20, 29, 0.96);
+}
+
+.loopa-leaflet-popup .leaflet-popup-content {
+  margin: 10px;
+}
+
+.loopa-popup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.loopa-popup-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.loopa-popup-img {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #f6f4ee;
+}
+
+.loopa-popup-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.loopa-popup-cat {
+  font-size: 10px;
+  font-weight: 700;
+  color: #f97316;
+  margin-bottom: 1px;
+}
+
+.loopa-popup-title {
+  font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loopa-popup-loc {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.dark .loopa-popup-loc {
+  color: #94a3b8;
+}
+
+.loopa-popup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.loopa-popup-price-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.loopa-popup-price {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 800;
+  color: #10b981;
+}
+
+.loopa-popup-avail {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #34d399;
+}
+
+.loopa-popup-btn {
+  border: none;
+  border-radius: 9999px;
+  padding: 6px 12px;
+  background: linear-gradient(135deg, #e84393 0%, #f97316 100%);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(232, 67, 147, 0.35);
+}
+
+.loopa-popup-btn:hover {
+  filter: brightness(1.08);
+}
