@@ -133,26 +133,6 @@ export function AdminDashboardPage() {
   const adminIdsRef = useRef(new Set());
   const handledDeepLinkRef = useRef('');
 
-  useEffect(() => {
-    activeChatRef.current = {
-      activeTab,
-      activeConvId,
-      chatTargetUserId: chatTargetUser?.id || null,
-    };
-  }, [activeTab, activeConvId, chatTargetUser?.id]);
-
-  useEffect(() => {
-    if (activeTab === 'chat' && (activeConvId || chatTargetUser?.id)) {
-      markAdminChatRead(activeConvId, chatTargetUser?.id || null);
-    }
-  }, [activeTab, activeConvId, chatTargetUser?.id, markAdminChatRead]);
-
-  useEffect(() => {
-    const ids = new Set(profiles.filter((p) => p.role === 'admin').map((p) => p.id));
-    if (currentAdmin?.id) ids.add(currentAdmin.id);
-    adminIdsRef.current = ids;
-  }, [profiles, currentAdmin?.id]);
-
   const markAdminChatRead = useCallback(async (convId, targetUserId) => {
     if (!supabase || (!convId && !targetUserId)) return;
 
@@ -176,6 +156,26 @@ export function AdminDashboardPage() {
       p_user_id: targetUserId || null,
     });
   }, []);
+
+  useEffect(() => {
+    activeChatRef.current = {
+      activeTab,
+      activeConvId,
+      chatTargetUserId: chatTargetUser?.id || null,
+    };
+  }, [activeTab, activeConvId, chatTargetUser?.id]);
+
+  useEffect(() => {
+    if (activeTab === 'chat' && (activeConvId || chatTargetUser?.id)) {
+      markAdminChatRead(activeConvId, chatTargetUser?.id || null);
+    }
+  }, [activeTab, activeConvId, chatTargetUser?.id, markAdminChatRead]);
+
+  useEffect(() => {
+    const ids = new Set(profiles.filter((p) => p.role === 'admin').map((p) => p.id));
+    if (currentAdmin?.id) ids.add(currentAdmin.id);
+    adminIdsRef.current = ids;
+  }, [profiles, currentAdmin?.id]);
 
   const loadAdminChatInbox = useCallback(async () => {
     if (!supabase || !currentAdmin?.id) return;
