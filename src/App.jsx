@@ -9,8 +9,12 @@ import { FavoritesProvider } from './context/FavoritesContext';
 import { SiteSettingsProvider, useSiteSettings } from './context/SiteSettingsContext';
 import { UIProvider } from './context/UIContext';
 import { AppLayout } from './components/ui/AppLayout';
-import { MaintenancePage } from './components/ui/MaintenancePage';
+import { AccountStatusGuard } from './components/security/AccountStatusGuard';
 import { DelayedPageLoader, PageLoader } from './components/ui/PageLoader';
+
+const MaintenancePage = lazy(() =>
+  import('./components/ui/MaintenancePage').then((m) => ({ default: m.MaintenancePage }))
+);
 
 class AppErrorBoundary extends React.Component {
   constructor(props) {
@@ -77,6 +81,12 @@ const PublicProfilePage = lazy(() =>
 const AdminDashboardPage = lazy(() =>
   import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
+const GroupInvitePage = lazy(() =>
+  import('./pages/GroupInvitePage').then((m) => ({ default: m.GroupInvitePage }))
+);
+const AccountSuspendedPage = lazy(() =>
+  import('./pages/AccountSuspendedPage').then((m) => ({ default: m.AccountSuspendedPage }))
+);
 
 function ProtectedRoute({ children, requireAdmin = false, userOnly = false }) {
   const { user, isAdmin, loading } = useAuth();
@@ -142,6 +152,8 @@ function AnimatedRoutes({ onRouteReady }) {
             <Route path="/marketplace" element={<MarketplacePage />} />
             <Route path="/items/:id" element={<ItemDetailPage />} />
             <Route path="/item/:id" element={<LegacyItemRedirect />} />
+            <Route path="/group-invite/:token" element={<GroupInvitePage />} />
+            <Route path="/account-suspended" element={<AccountSuspendedPage />} />
             <Route path="/owners/:id" element={<PublicProfilePage />} />
             <Route path="/packs" element={<NonAdminRoute><SubscriptionsPage /></NonAdminRoute>} />
             <Route path="/subscriptions" element={<NonAdminRoute><SubscriptionsPage /></NonAdminRoute>} />
@@ -230,6 +242,12 @@ function dismissInitialPreloader() {
   }, 260);
 }
 
+function isLocalMaintenanceBypass() {
+  if (import.meta.env.DEV) return true;
+  if (typeof window === 'undefined') return false;
+  return ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+}
+
 function OAuthRedirectHandler() {
   const {
     user,
@@ -244,6 +262,7 @@ function OAuthRedirectHandler() {
     refreshProfile,
   } = useAuth();
   const { maintenanceMode, loading: settingsLoading } = useSiteSettings();
+  const effectiveMaintenanceMode = maintenanceMode && !isLocalMaintenanceBypass();
   const { addToast } = useToast();
   const { tr } = useLanguage();
   const location = useLocation();
@@ -301,7 +320,7 @@ function OAuthRedirectHandler() {
         type: 'success',
         duration: 6000,
       });
-      if (user && !passwordRecovery && !maintenanceMode && ['/', '/auth'].includes(location.pathname)) {
+      if (user && !passwordRecovery && !effectiveMaintenanceMode && ['/', '/auth'].includes(location.pathname)) {
         navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
       }
       return;
@@ -333,7 +352,7 @@ function OAuthRedirectHandler() {
         description: tr('Welcome back to LOOPA.', 'Bon retour sur LOOPA.', 'مرحباً بعودتك إلى LOOPA.'),
         type: 'success',
       });
-      if (user && !passwordRecovery && (!maintenanceMode || isAdmin) && ['/', '/auth'].includes(location.pathname)) {
+      if (user && !passwordRecovery && (!effectiveMaintenanceMode || isAdmin) && ['/', '/auth'].includes(location.pathname)) {
         navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
       }
       return;
@@ -358,7 +377,7 @@ function OAuthRedirectHandler() {
     user,
     isAdmin,
     passwordRecovery,
-    maintenanceMode,
+    effectiveMaintenanceMode,
     location.pathname,
     navigate,
   ]);
@@ -366,7 +385,7 @@ function OAuthRedirectHandler() {
   useEffect(() => {
     if (!loading && !settingsLoading && user && oauthRedirectReady && !passwordRecovery) {
       consumeOAuthRedirect();
-      if (maintenanceMode && !isAdmin) {
+      if (effectiveMaintenanceMode && !isAdmin) {
         addToast({
           title: tr('Website Under Maintenance', 'Site en maintenance', 'الموقع قيد الصيانة'),
           description: tr(
@@ -386,7 +405,7 @@ function OAuthRedirectHandler() {
       });
       navigate(target, { replace: true });
     }
-  }, [loading, settingsLoading, user, isAdmin, maintenanceMode, oauthRedirectReady, passwordRecovery, consumeOAuthRedirect, addToast, tr, navigate]);
+  }, [loading, settingsLoading, user, isAdmin, effectiveMaintenanceMode, oauthRedirectReady, passwordRecovery, consumeOAuthRedirect, addToast, tr, navigate]);
 
   return null;
 }
@@ -394,18 +413,19 @@ function OAuthRedirectHandler() {
 function MaintenanceGate({ children }) {
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { maintenanceMode } = useSiteSettings();
+  const effectiveMaintenanceMode = maintenanceMode && !isLocalMaintenanceBypass();
   const location = useLocation();
 
   useEffect(() => {
-    if (maintenanceMode && !isAdmin) {
+    if (effectiveMaintenanceMode && !isAdmin) {
       dismissInitialPreloader();
     }
-  }, [maintenanceMode, isAdmin]);
+  }, [effectiveMaintenanceMode, isAdmin]);
 
   // Allow unauthenticated admins to access /auth (or /login) to sign in during Maintenance Mode
   const isAdminLoginRoute = ['/auth', '/login'].includes(location.pathname) && !user;
 
-  if (!authLoading && maintenanceMode && !isAdmin && !isAdminLoginRoute) {
+  if (!authLoading && effectiveMaintenanceMode && !isAdmin && !isAdminLoginRoute) {
     return <MaintenancePage />;
   }
 
@@ -426,7 +446,9 @@ export default function App() {
                       <OAuthRedirectHandler />
                       <MaintenanceGate>
                         <AppLayout>
-                          <AnimatedRoutes onRouteReady={dismissInitialPreloader} />
+                          <AccountStatusGuard>
+                            <AnimatedRoutes onRouteReady={dismissInitialPreloader} />
+                          </AccountStatusGuard>
                         </AppLayout>
                       </MaintenanceGate>
                     </BrowserRouter>

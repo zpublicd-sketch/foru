@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 
@@ -154,20 +154,32 @@ export function SiteSettingsProvider({ children }) {
   const whatsappUrl = buildWhatsAppUrl(whatsappNumber, whatsappDefaultMessage);
   const aiEnabled = settings?.ai_enabled !== false;
 
+  const value = useMemo(
+    () => ({
+      settings,
+      loading,
+      maintenanceMode: Boolean(settings?.maintenance_mode),
+      aiEnabled,
+      whatsappNumber,
+      whatsappDefaultMessage,
+      whatsappUrl,
+      updateSiteSettings,
+      refetch: fetchSettings,
+    }),
+    [
+      settings,
+      loading,
+      aiEnabled,
+      whatsappNumber,
+      whatsappDefaultMessage,
+      whatsappUrl,
+      updateSiteSettings,
+      fetchSettings,
+    ]
+  );
+
   return (
-    <SiteSettingsContext.Provider
-      value={{
-        settings,
-        loading,
-        maintenanceMode: Boolean(settings?.maintenance_mode),
-        aiEnabled,
-        whatsappNumber,
-        whatsappDefaultMessage,
-        whatsappUrl,
-        updateSiteSettings,
-        refetch: fetchSettings,
-      }}
-    >
+    <SiteSettingsContext.Provider value={value}>
       {children}
     </SiteSettingsContext.Provider>
   );

@@ -3,8 +3,9 @@ import { fetchPublicProfilesMap, isSupabaseConfigured, supabase } from '../lib/s
 
 /**
  * Real-time chat hook supporting booking-linked and direct/Admin conversations.
- * Enforces strict Admin privacy: read receipts ("Seen ✓✓") are disabled on Admin threads
- * and whenever the viewer is an Admin.
+ * All outgoing messages are routed exclusively through `send-moderated-message`
+ * Edge Function (direct client INSERT is revoked at DB/RLS level).
+ * Preserves strict Admin privacy: read receipts ("Seen ✓✓") are disabled on Admin threads.
  */
 export function useRealtimeChat({
   bookingId = null,
@@ -21,7 +22,6 @@ export function useRealtimeChat({
 
   const markAsRead = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase || !currentUserId) return;
-    // STRICT ADMIN PRIVACY RULE: Admins never emit read receipts, and Admin threads never mark messages as read
     if (viewerIsAdmin || isAdminThread) return;
     if (!conversationId && !bookingId) return;
 
@@ -52,6 +52,10 @@ export function useRealtimeChat({
       .from('messages')
       .select('*')
       .order('created_at', { ascending: true });
+
+    if (!viewerIsAdmin) {
+      query = query.eq('is_blocked', false);
+    }
 
     if (conversationId) {
       query = query.eq('conversation_id', conversationId);
@@ -87,6 +91,8 @@ export function useRealtimeChat({
         { event: 'INSERT', schema: 'public', table: 'messages', filter: filterCol },
         async (payload) => {
           const incoming = payload.new;
+          if (incoming.is_blocked && !viewerIsAdmin) return;
+
           const [enriched] = await enrichMessages([incoming]);
           setMessages((prev) => {
             if (prev.some((m) => m.id === enriched.id)) return prev;
@@ -108,9 +114,12 @@ export function useRealtimeChat({
         { event: 'UPDATE', schema: 'public', table: 'messages', filter: filterCol },
         (payload) => {
           const updated = payload.new;
-          setMessages((prev) =>
-            prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m))
-          );
+          setMessages((prev) => {
+            if (updated.is_blocked && !viewerIsAdmin) {
+              return prev.filter((m) => m.id !== updated.id);
+            }
+            return prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m));
+          });
         }
       )
       .subscribe();
@@ -121,30 +130,74 @@ export function useRealtimeChat({
   }, [bookingId, conversationId, threadKey, currentUserId, viewerIsAdmin, isAdminThread, fetchMessages, enrichMessages, markAsRead]);
 
   const sendMessage = useCallback(
-    async ({ senderId, receiverId, content, messageType = 'text', attachmentUrl = '' }) => {
+    async ({ receiverId, content, messageType = 'text', attachmentUrl = '' }) => {
       if (!supabase || (!bookingId && !conversationId) || !content.trim()) {
-        return { error: { message: 'Cannot send empty message' } };
+        return { error: { message: 'Cannot send empty message' }, data: null };
       }
 
-      const payload = {
-        sender_id: senderId,
-        receiver_id: receiverId,
-        content: content.trim(),
-        message_type: isAdminThread ? 'admin' : messageType,
-        attachment_url: attachmentUrl || '',
-        is_admin_message: Boolean(isAdminThread),
-        ...(bookingId ? { booking_id: bookingId } : {}),
-        ...(conversationId ? { conversation_id: conversationId } : {}),
-      };
+      const trimmedContent = content.trim();
 
-      const { data, error } = await supabase.from('messages').insert(payload).select('*').single();
-      if (!error && data) {
-        const [enriched] = await enrichMessages([data]);
+      const { data, error } = await supabase.functions.invoke('send-moderated-message', {
+        body: {
+          ...(conversationId ? { conversation_id: conversationId } : {}),
+          ...(bookingId ? { booking_id: bookingId } : {}),
+          receiver_id: receiverId,
+          content: trimmedContent,
+          message_type: isAdminThread ? 'admin' : messageType,
+          attachment_url: attachmentUrl || '',
+          is_admin_message: Boolean(isAdminThread),
+        },
+      });
+
+      if (error) {
+        const isUnreachable =
+          error?.name === 'FunctionsFetchError' ||
+          String(error?.message || '').toLowerCase().includes('failed to send a request');
+
+        // For Admin Stealth Chat, fall back seamlessly to the Admin-only SECURITY DEFINER RPC
+        if (viewerIsAdmin && isUnreachable) {
+          const { data: rpcData, error: rpcErr } = await supabase.rpc('admin_send_support_message', {
+            p_conversation_id: conversationId || null,
+            p_booking_id: bookingId || null,
+            p_receiver_id: receiverId,
+            p_content: trimmedContent,
+            p_attachment_url: attachmentUrl || '',
+          });
+
+          if (!rpcErr && rpcData?.ok && rpcData?.message) {
+            const [enriched] = await enrichMessages([rpcData.message]);
+            setMessages((prev) => (prev.some((m) => m.id === enriched.id) ? prev : [...prev, enriched]));
+            return { error: null, data: { ok: true, blocked: false, message: rpcData.message }, blocked: false };
+          }
+        }
+
+        return {
+          error: {
+            ...error,
+            message: isUnreachable
+              ? 'Moderation Edge Function (send-moderated-message) is not deployed to your Supabase project yet.'
+              : error.message,
+          },
+          data: null,
+        };
+      }
+
+      if (data?.blocked) {
+        return {
+          error: null,
+          data,
+          blocked: true,
+        };
+      }
+
+      if (data?.message) {
+        const [enriched] = await enrichMessages([data.message]);
         setMessages((prev) => (prev.some((m) => m.id === enriched.id) ? prev : [...prev, enriched]));
       }
-      return { error, data };
+
+      return { error: null, data, blocked: false };
     },
-    [bookingId, conversationId, isAdminThread, enrichMessages]
+    [bookingId, conversationId, isAdminThread, viewerIsAdmin, enrichMessages]
   );
 
   return { messages, loading, sendMessage, markAsRead, refetch: fetchMessages };

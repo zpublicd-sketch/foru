@@ -720,16 +720,84 @@ export function getCityCoordinates(cityName, neighborhoodName) {
   };
 }
 
-export function enumerateDateRange(startDateStr, endDateStr) {
-  if (!startDateStr || !endDateStr) return [];
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function toLocalIsoDate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getTodayIsoLocal() {
+  return toLocalIsoDate(new Date());
+}
+
+function isoToUtcMs(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+export function enumerateDateRange(startDateStr, endDateStr, maxDays = 90) {
+  if (!ISO_DATE_RE.test(startDateStr || '') || !ISO_DATE_RE.test(endDateStr || '')) return [];
   const dates = [];
-  const cur = new Date(`${startDateStr}T00:00:00`);
-  const end = new Date(`${endDateStr}T00:00:00`);
-  while (cur <= end && dates.length < 90) {
-    dates.push(cur.toISOString().slice(0, 10));
+  const [sy, sm, sd] = startDateStr.split('-').map(Number);
+  const [ey, em, ed] = endDateStr.split('-').map(Number);
+  const cur = new Date(sy, sm - 1, sd);
+  const end = new Date(ey, em - 1, ed);
+  while (cur <= end && dates.length < maxDays) {
+    dates.push(toLocalIsoDate(cur));
     cur.setDate(cur.getDate() + 1);
   }
   return dates;
+}
+
+export function normalizeBlockedDates(dates) {
+  if (!Array.isArray(dates)) return [];
+  const set = new Set();
+  for (const raw of dates) {
+    const val = typeof raw === 'string' ? raw.trim() : '';
+    if (ISO_DATE_RE.test(val)) set.add(val);
+  }
+  return Array.from(set).sort();
+}
+
+export function groupBlockedDatesIntoRanges(dates) {
+  const sorted = normalizeBlockedDates(dates);
+  if (sorted.length === 0) return [];
+  const DAY_MS = 86400000;
+  const ranges = [];
+  let start = sorted[0];
+  let end = sorted[0];
+  let days = 1;
+
+  for (let i = 1; i < sorted.length; i++) {
+    const prevMs = isoToUtcMs(end);
+    const curMs = isoToUtcMs(sorted[i]);
+    if (curMs - prevMs === DAY_MS) {
+      end = sorted[i];
+      days += 1;
+    } else {
+      ranges.push({ start, end, days });
+      start = sorted[i];
+      end = sorted[i];
+      days = 1;
+    }
+  }
+  ranges.push({ start, end, days });
+  return ranges;
+}
+
+export function mergeBlockedDatePeriod(existingDates, startDateStr, endDateStr) {
+  if (!ISO_DATE_RE.test(startDateStr || '')) return normalizeBlockedDates(existingDates);
+  const safeEnd = ISO_DATE_RE.test(endDateStr || '') && endDateStr >= startDateStr ? endDateStr : startDateStr;
+  const expanded = enumerateDateRange(startDateStr, safeEnd, 365);
+  return normalizeBlockedDates([...(Array.isArray(existingDates) ? existingDates : []), ...expanded]);
+}
+
+export function removeBlockedDateRange(existingDates, startDateStr, endDateStr) {
+  const toRemove = new Set(enumerateDateRange(startDateStr, endDateStr || startDateStr, 365));
+  return normalizeBlockedDates(existingDates).filter((d) => !toRemove.has(d));
 }
 
 export function normalizeItemStatus(status) {
@@ -762,6 +830,12 @@ export function getItemStatusMeta(status, tr = (en) => en) {
       return {
         key: norm,
         label: tr('Pending Approval', 'En attente d’approbation', 'بانتظار الموافقة'),
+        badgeClass: 'bg-amber-500/15 text-amber-400',
+      };
+    case 'pending_verification':
+      return {
+        key: norm,
+        label: tr('Pending Verification', 'Vérification CIN requise', 'بانتظار توثيق الهوية'),
         badgeClass: 'bg-amber-500/15 text-amber-400',
       };
     case 'under_review':

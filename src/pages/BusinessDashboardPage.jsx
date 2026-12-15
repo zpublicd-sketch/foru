@@ -66,19 +66,20 @@ export function BusinessDashboardPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#F97316]">
-            {tr('LOOPA Business & Corporate Fleet', 'LOOPA Business & Flotte Pro')}
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-mono uppercase ltr:tracking-[0.2em] rtl:tracking-normal text-[#F97316]">
+            {tr('LOOPA Business & Corporate Fleet', 'LOOPA Business & Flotte Pro', 'أسطول LOOPA للأعمال والشركات')}
           </p>
           <h1 className="font-display font-extrabold text-3xl text-slate-900 dark:text-white mt-1">
-            {profile?.business_name || tr('Partner Inventory & Revenue Analytics', 'Inventaire Partenaire & Revenus')}
+            {profile?.business_name || tr('Partner Inventory & Revenue Analytics', 'Inventaire Partenaire & Revenus', 'مخزون الشريك وتحليلات الأرباح')}
           </h1>
         </div>
         <Link
           to="/list-item"
-          className="inline-flex items-center gap-2 rounded-full bg-loop-gradient px-5 py-2.5 text-xs font-bold text-white shadow-glow"
+          className="btn-loop-primary shrink-0 self-start sm:self-auto inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-loop-gradient px-5 py-2.5 text-xs font-bold text-white shadow-glow"
         >
-          <PlusCircle className="w-4 h-4" /> Add Fleet Item
+          <PlusCircle className="w-4 h-4 shrink-0" />
+          <span>{tr('Add Fleet Item', 'Ajouter un Article', 'إضافة منتج للأسطول')}</span>
         </Link>
       </div>
 

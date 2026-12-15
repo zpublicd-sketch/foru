@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, Compass, Layers, MapPin, ShieldCheck, Sparkles, Trash2, UploadCloud, Wand2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Layers, ShieldCheck, Sparkles, Trash2, UploadCloud, Wand2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
@@ -12,25 +12,46 @@ import { ModernRange } from '../components/ui/ModernRange';
 import { ModernNumberInput } from '../components/ui/ModernNumberInput';
 import { ItemCard } from '../components/ui/ItemCard';
 import { PageLoader } from '../components/ui/PageLoader';
+import { Step3LocationAvailability } from '../components/listing/Step3LocationAvailability';
+import { mergeBlockedRanges } from '../components/listing/OwnerAvailabilityCalendar';
+import {
+  findCityByNameOrId,
+  findNeighborhood,
+  getLocalizedCityName,
+  getLocalizedNeighborhoodName,
+} from '../data/moroccoLocations';
 import {
   CATEGORIES,
   CONDITIONS,
-  DEFAULT_DELIVERY_FEE_MAD,
-  MOROCCAN_CITIES,
-  getCitySelectOptions,
-  getCityCoordinates,
   getItemStatusMeta,
+  getTodayIsoLocal,
+  normalizeBlockedDates,
   normalizeItemStatus,
   requiresModerationReview,
 } from '../utils/loopaLogic';
+import { validatePickupNote } from '../utils/pickupNoteGuard';
+
+function createClientIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
 
 export function ListItemPage() {
   const { id: editItemId } = useParams();
   const isEditMode = Boolean(editItemId);
   const { user, profile, isAdmin } = useAuth();
-  const { lang, isRtl, tr } = useLanguage();
+  const { lang, isRtl, t, tr } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
+
+  const initialCityObj = useMemo(() => findCityByNameOrId(profile?.city || 'Casablanca'), [profile?.city]);
+  const initialNeighborhoodObj = useMemo(() => initialCityObj.neighborhoods[0], [initialCityObj]);
 
   const [loadingExisting, setLoadingExisting] = useState(isEditMode);
   const [adminNote, setAdminNote] = useState('');
@@ -46,18 +67,32 @@ export function ListItemPage() {
   const [dailyPriceMad, setDailyPriceMad] = useState(150);
   const [weekendPriceMad, setWeekendPriceMad] = useState(260);
   const [depositMad, setDepositMad] = useState(1500);
-  const [city, setCity] = useState(profile?.city || 'Casablanca');
-  const [neighborhood, setNeighborhood] = useState('Maarif');
-  const [deliveryAvailable, setDeliveryAvailable] = useState(true);
-  const [deliveryFeeMad, setDeliveryFeeMad] = useState(DEFAULT_DELIVERY_FEE_MAD);
+
+  // Localized Location + Private Coordinates
+  const [cityId, setCityId] = useState(initialCityObj.id);
+  const [city, setCity] = useState(initialCityObj.name_en);
+  const [neighborhoodId, setNeighborhoodId] = useState(initialNeighborhoodObj.id);
+  const [neighborhood, setNeighborhood] = useState(initialNeighborhoodObj.name_en);
+  const [exactLat, setExactLat] = useState(initialNeighborhoodObj.center_lat);
+  const [exactLng, setExactLng] = useState(initialNeighborhoodObj.center_lng);
+  const [privatePickupNotes, setPrivatePickupNotes] = useState('');
+
+  // Handover, Booking Mode & Smart Rules
+  const [allowsDelivery, setAllowsDelivery] = useState(true);
+  const [allowsPickup, setAllowsPickup] = useState(true);
   const [instantBooking, setInstantBooking] = useState(true);
+  const [minNoticeHours, setMinNoticeHours] = useState(2);
+  const [minRentalDays, setMinRentalDays] = useState(1);
+
   const [lastMinuteDiscountPct, setLastMinuteDiscountPct] = useState(15);
-  const [blockedDatesInput, setBlockedDatesInput] = useState('');
+  const [blockedDates, setBlockedDates] = useState([]);
   const [resellEnabled, setResellEnabled] = useState(false);
   const [resellPriceMad, setResellPriceMad] = useState(8500);
   const [photos, setPhotos] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [validationIssue, setValidationIssue] = useState(null);
+  const [idempotencyKey] = useState(() => createClientIdempotencyKey());
 
   useEffect(() => {
     if (!editItemId || !supabase || !user?.id) {
@@ -90,6 +125,8 @@ export function ListItemPage() {
         return;
       }
 
+      const cObj = findCityByNameOrId(data.city_id || data.city || 'Casablanca');
+      const nObj = findNeighborhood(cObj, data.neighborhood_id || data.neighborhood || cObj.neighborhoods[0].id);
       setTitle(data.title || '');
       setDescription(data.description || '');
       setCategory(data.category || 'Photography & Tech');
@@ -98,17 +135,50 @@ export function ListItemPage() {
       setDailyPriceMad(Number(data.daily_price_mad || 100));
       setWeekendPriceMad(Number(data.weekend_price_mad || 180));
       setDepositMad(Number(data.deposit_mad || 500));
-      setCity(data.city || 'Casablanca');
-      setNeighborhood(data.neighborhood || 'Maarif');
-      setDeliveryAvailable(Boolean(data.delivery_available));
-      setDeliveryFeeMad(Number(data.delivery_fee_mad ?? DEFAULT_DELIVERY_FEE_MAD));
+      setCityId(cObj.id);
+      setCity(cObj.name_en);
+      setNeighborhoodId(nObj.id);
+      setNeighborhood(nObj.name_en);
+      setAllowsDelivery(data.allows_delivery !== false && data.delivery_available !== false);
+      setAllowsPickup(data.allows_pickup !== false);
       setInstantBooking(Boolean(data.instant_booking));
+      setMinNoticeHours([2, 24, 48].includes(Number(data.min_notice_hours)) ? Number(data.min_notice_hours) : 2);
+      setMinRentalDays(Math.min(3, Math.max(1, Number(data.min_rental_days) || 1)));
       setLastMinuteDiscountPct(Number(data.last_minute_discount_pct || 0));
-      setBlockedDatesInput(Array.isArray(data.blocked_dates) ? data.blocked_dates.join(', ') : '');
       setResellEnabled(Boolean(data.resell_enabled));
       setResellPriceMad(Number(data.resell_price_mad || 0));
       setPhotos(Array.isArray(data.photos) ? data.photos : []);
       setExistingStatus(data.status || '');
+
+      const [privRes, pickupRes, blockedRes] = await Promise.all([
+        supabase
+          .from('item_private_locations')
+          .select('exact_lat, exact_lng, private_pickup_notes')
+          .eq('item_id', editItemId)
+          .maybeSingle(),
+        supabase
+          .from('item_pickup_instructions')
+          .select('pickup_note')
+          .eq('item_id', editItemId)
+          .maybeSingle(),
+        supabase
+          .from('item_blocked_dates')
+          .select('blocked_date')
+          .eq('item_id', editItemId),
+      ]);
+
+      if (!active) return;
+
+      const priv = privRes?.data;
+      setExactLat(Number(priv?.exact_lat ?? data.approx_lat ?? data.latitude ?? nObj.center_lat));
+      setExactLng(Number(priv?.exact_lng ?? data.approx_lng ?? data.longitude ?? nObj.center_lng));
+      setPrivatePickupNotes(pickupRes?.data?.pickup_note ?? priv?.private_pickup_notes ?? '');
+
+      const mergedBlocked = normalizeBlockedDates([
+        ...(Array.isArray(data.blocked_dates) ? data.blocked_dates : []),
+        ...((blockedRes?.data || []).map((r) => r.blocked_date)),
+      ]);
+      setBlockedDates(mergedBlocked);
 
       let note = data.admin_review_note || '';
       if (!note) {
@@ -138,8 +208,16 @@ export function ListItemPage() {
   }, [editItemId, user?.id, isAdmin, addToast, navigate]);
 
   const smartPricing = useSmartPricing({ retailValueMad, category, condition });
-  const selectedCityObj = MOROCCAN_CITIES.find((c) => c.name === city) || MOROCCAN_CITIES[0];
   const currencyUnit = tr('MAD', 'MAD', 'درهم');
+  const todayIso = useMemo(() => getTodayIsoLocal(), []);
+  const safeLang = lang === 'ar' || lang === 'fr' ? lang : 'en';
+  const localizedCityObj = useMemo(() => findCityByNameOrId(cityId), [cityId]);
+  const localizedNeighborhoodObj = useMemo(
+    () => findNeighborhood(localizedCityObj, neighborhoodId),
+    [localizedCityObj, neighborhoodId]
+  );
+  const isOwnerKycVerified =
+    ['approved', 'verified'].includes(profile?.kyc_status) || Boolean(profile?.verified_owner);
 
   const getCategoryLabel = (catId) => {
     const found = CATEGORIES.find((c) => c.id === catId);
@@ -192,115 +270,139 @@ export function ListItemPage() {
 
   const handlePublish = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setValidationIssue(null);
+
     if (!user || !supabase) {
       addToast({ title: tr('Please sign in first', 'Veuillez vous connecter d’abord', 'يرجى تسجيل الدخول أولاً'), type: 'error' });
       return;
     }
     if (!title.trim()) {
-      setStep(1);
-      addToast({ title: tr('Item title is required', 'Le titre de l’article est requis', 'عنوان المنتج مطلوب'), type: 'error' });
+      const msg = tr('Item title is required in Step 1.', 'Le titre de l’article est requis à l’étape 1.', 'عنوان المنتج مطلوب في الخطوة 1.');
+      setValidationIssue({ step: 1, message: msg });
+      addToast({ title: msg, type: 'error' });
       return;
     }
     if (Number(dailyPriceMad) < 10 || Number(retailValueMad) < 50) {
-      setStep(2);
-      addToast({
-        title: tr('Enter valid MAD prices', 'Saisissez des prix valides en MAD', 'أدخل أسعاراً صحيحة بالدرهم'),
-        description: tr(
-          'Daily price must be at least 10 MAD and retail value at least 50 MAD.',
-          'Le prix journalier doit être d’au moins 10 MAD et la valeur d’au moins 50 MAD.',
-          'يجب أن يكون السعر اليومي 10 درهم على الأقل وقيمة الشراء 50 درهم على الأقل.'
-        ),
-        type: 'error',
-      });
+      const msg = tr(
+        'Daily price must be at least 10 MAD and retail value at least 50 MAD.',
+        'Le prix journalier doit être d’au moins 10 MAD et la valeur d’au moins 50 MAD.',
+        'يجب أن يكون السعر اليومي 10 درهم على الأقل وقيمة الشراء 50 درهم على الأقل.'
+      );
+      setValidationIssue({ step: 2, message: msg });
+      addToast({ title: tr('Enter valid MAD prices', 'Saisissez des prix valides en MAD', 'أدخل أسعاراً صحيحة بالدرهم'), description: msg, type: 'error' });
       return;
     }
     if (resellEnabled && Number(resellPriceMad) <= 0) {
-      setStep(2);
+      const msg = tr('Enter a valid LOOPA Resell buyout price.', 'Saisissez un prix d’achat LOOPA Resell valide.', 'أدخل سعر شراء دائم صحيح.');
+      setValidationIssue({ step: 2, message: msg });
+      addToast({ title: msg, type: 'error' });
+      return;
+    }
+    if (!allowsDelivery && !allowsPickup) {
+      const msg = tr('Select at least one handover method (Delivery or Self-Pickup).', 'Sélectionnez au moins un mode de remise.', 'اختر طريقة تسليم واحدة على الأقل.');
+      setValidationIssue({ step: 3, message: msg });
+      addToast({ title: msg, type: 'error' });
+      return;
+    }
+
+    const pickupValidationError = allowsPickup ? validatePickupNote(privatePickupNotes, safeLang) : null;
+    if (pickupValidationError) {
+      setValidationIssue({ step: 3, message: pickupValidationError });
       addToast({
-        title: tr('Enter a valid LOOPA Resell buyout price', 'Saisissez un prix d’achat LOOPA Resell valide', 'أدخل سعر شراء دائم صحيح'),
+        title: tr('Invalid pickup note', 'Note de remise invalide', 'ملاحظة التسليم غير صالحة'),
+        description: pickupValidationError,
         type: 'error',
       });
       return;
     }
 
-    setSubmitting(true);
-    const coords = getCityCoordinates(city, neighborhood);
-    const blockedDates = blockedDatesInput
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s));
+    const cleanBlockedDates = normalizeBlockedDates(blockedDates).filter((d) => d >= todayIso);
+    const blockedRangesPayload = mergeBlockedRanges(cleanBlockedDates).map(({ start_date, end_date }) => ({
+      start_date,
+      end_date,
+    }));
 
-    // New listings go live directly ('available').
-    // Existing AVAILABLE listings keep 'available' immediately on edit unless reported, under review, or rejected.
+    setSubmitting(true);
+
     const needsAdminApproval =
       isEditMode && !isAdmin && requiresModerationReview(existingStatus, hasOpenReport);
-    const preservedStatus = normalizeItemStatus(existingStatus) === 'maintenance' ? 'maintenance' : 'available';
-    const nextStatus = isEditMode
-      ? needsAdminApproval
-        ? 'pending_review'
-        : isAdmin
-          ? 'available'
-          : preservedStatus
-      : 'available';
 
-    const payload = {
-      title: title.trim(),
-      description: description.trim(),
-      category,
-      condition,
-      daily_price_mad: Number(dailyPriceMad),
-      weekend_price_mad: Number(weekendPriceMad),
-      retail_value_mad: Number(retailValueMad),
-      deposit_mad: Number(depositMad),
-      quality_score: smartPricing.qualityScore,
-      city,
-      neighborhood,
-      latitude: coords.lat,
-      longitude: coords.lng,
-      photos,
-      delivery_available: deliveryAvailable,
-      delivery_fee_mad: Number(deliveryFeeMad),
-      instant_booking: instantBooking,
-      last_minute_discount_pct: Number(lastMinuteDiscountPct),
-      blocked_dates: blockedDates,
-      resell_enabled: resellEnabled,
-      resell_price_mad: resellEnabled ? Number(resellPriceMad) : null,
-      status: nextStatus,
-    };
-
-    let resultData = null;
-    let opError = null;
-
-    if (isEditMode) {
-      let res = await supabase.from('items').update(payload).eq('id', editItemId).select().single();
-      if (res.error) {
-        res = await supabase
-          .from('items')
-          .update({ ...payload, status: needsAdminApproval ? 'maintenance' : preservedStatus })
-          .eq('id', editItemId)
-          .select()
-          .single();
-      }
-      resultData = res.data;
-      opError = res.error;
-    } else {
-      const res = await supabase
-        .from('items')
-        .insert({ ...payload, owner_id: user.id, status: 'available' })
-        .select()
-        .single();
-      resultData = res.data;
-      opError = res.error;
-    }
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc('publish_item_listing', {
+      p_item_id: isEditMode ? editItemId : null,
+      p_idempotency_key: isEditMode ? null : idempotencyKey,
+      p_title: title.trim(),
+      p_description: description.trim(),
+      p_category: category,
+      p_condition: condition,
+      p_retail_value_mad: Number(retailValueMad),
+      p_daily_price_mad: Number(dailyPriceMad),
+      p_weekend_price_mad: Number(weekendPriceMad),
+      p_deposit_mad: Number(depositMad),
+      p_quality_score: smartPricing.qualityScore,
+      p_last_minute_discount_pct: Number(lastMinuteDiscountPct),
+      p_resell_enabled: resellEnabled,
+      p_resell_price_mad: resellEnabled ? Number(resellPriceMad) : null,
+      p_photos: photos,
+      p_city: localizedCityObj.name_en,
+      p_city_id: localizedCityObj.id,
+      p_neighborhood: localizedNeighborhoodObj.name_en,
+      p_neighborhood_id: localizedNeighborhoodObj.id,
+      p_exact_lat: exactLat,
+      p_exact_lng: exactLng,
+      p_private_pickup_notes: '',
+      p_allows_delivery: allowsDelivery,
+      p_allows_pickup: allowsPickup,
+      p_instant_booking: instantBooking,
+      p_min_notice_hours: Number(minNoticeHours),
+      p_min_rental_days: Number(minRentalDays),
+      p_blocked_ranges: blockedRangesPayload,
+    });
 
     setSubmitting(false);
-    if (opError) {
-      addToast({ title: tr('Could not save listing', 'Impossible d’enregistrer l’annonce', 'تعذر حفظ الإعلان'), description: opError.message, type: 'error' });
+
+    if (rpcErr || !rpcRes?.ok || !rpcRes?.item?.id) {
+      const errMsg =
+        rpcErr?.message ||
+        rpcRes?.error ||
+        tr('Could not save listing', 'Impossible d’enregistrer l’annonce', 'تعذر حفظ الإعلان');
+      if (rpcRes?.step) {
+        setValidationIssue({ step: rpcRes.step, message: errMsg });
+      }
+      addToast({ title: tr('Publish failed', 'Échec de publication', 'فشل النشر'), description: errMsg, type: 'error' });
       return;
     }
 
+    const resultData = rpcRes.item;
+
+    // Persist or delete isolated pickup instructions in public.item_pickup_instructions (RLS + anti-bypass guarded)
+    const trimmedPickupNote = privatePickupNotes.trim();
+    if (allowsPickup && trimmedPickupNote) {
+      const { error: pickupSaveErr } = await supabase.from('item_pickup_instructions').upsert(
+        {
+          item_id: resultData.id,
+          owner_id: resultData.owner_id || user.id,
+          pickup_note: trimmedPickupNote,
+        },
+        { onConflict: 'item_id' }
+      );
+      if (pickupSaveErr) {
+        addToast({
+          title: tr('Listing saved, but pickup note was rejected', 'Annonce enregistrée, note rejetée', 'تم حفظ الإعلان ولكن رُفضت ملاحظة التسليم'),
+          description: pickupSaveErr.message,
+          type: 'error',
+        });
+      }
+    } else {
+      await supabase
+        .from('item_pickup_instructions')
+        .delete()
+        .eq('item_id', resultData.id)
+        .eq('owner_id', resultData.owner_id || user.id);
+    }
+
     // Broadcast live item update so other open users on Marketplace see it immediately
-    if (supabase && resultData) {
+    if (supabase && resultData && resultData.status === 'available') {
       const syncCh = supabase.channel('items-live-sync');
       syncCh.subscribe((status) => {
         if (status === 'SUBSCRIBED') {
@@ -319,23 +421,31 @@ export function ListItemPage() {
     }
 
     addToast({
-      title: needsAdminApproval
-        ? tr('Edits Submitted for Admin Approval!', 'Modifications envoyées pour validation !', 'تم إرسال التعديلات لموافقة الإدارة!')
-        : isEditMode
-          ? tr('Listing Updated Live!', 'Annonce mise à jour en direct !', 'تم تحديث الإعلان ونشره فوراً!')
-          : tr('Live on LOOPA Marketplace!', 'En ligne sur LOOPA !', 'تم نشر إعلانك في سوق LOOPA!'),
-      description: needsAdminApproval
+      title: rpcRes.requires_kyc
+        ? tr('Saved as Pending Verification!', 'Enregistré — Vérification CIN requise !', 'تم الحفظ — يتطلب توثيق الهوية!')
+        : needsAdminApproval || rpcRes.needs_admin_review
+          ? tr('Edits Submitted for Admin Approval!', 'Modifications envoyées pour validation !', 'تم إرسال التعديلات لموافقة الإدارة!')
+          : isEditMode
+            ? tr('Listing Updated Live!', 'Annonce mise à jour en direct !', 'تم تحديث الإعلان ونشره فوراً!')
+            : tr('Live on LOOPA Marketplace!', 'En ligne sur LOOPA !', 'تم نشر إعلانك في سوق LOOPA!'),
+      description: rpcRes.requires_kyc
         ? tr(
-            'Your item stays under review until Admin verifies your edits and approves it.',
-            'Votre article reste en examen jusqu’à validation de vos modifications par l’Admin.',
-            'سيبقى منتجك قيد المراجعة حتى تتحقق الإدارة من التعديلات وتوافق عليها.'
+            'High-value listings require Moroccan CIN verification before going live.',
+            'Les articles de haute valeur nécessitent une vérification CIN avant publication.',
+            'المنتجات عالية القيمة تتطلب توثيق البطاقة الوطنية قبل الظهور في السوق.'
           )
-        : tr(
-            'Changes are immediately visible across LOOPA Marketplace.',
-            'Vos modifications sont immédiatement visibles sur LOOPA Marketplace.',
-            'أصبحت التعديلات ظاهرة فوراً في سوق LOOPA.'
-          ),
-      type: needsAdminApproval ? 'success' : 'realtime',
+        : needsAdminApproval || rpcRes.needs_admin_review
+          ? tr(
+              'Your item stays under review until Admin verifies your edits and approves it.',
+              'Votre article reste en examen jusqu’à validation de vos modifications par l’Admin.',
+              'سيبقى منتجك قيد المراجعة حتى تتحقق الإدارة من التعديلات وتوافق عليها.'
+            )
+          : tr(
+              'Changes are immediately visible across LOOPA Marketplace.',
+              'Vos modifications sont immédiatement visibles sur LOOPA Marketplace.',
+              'أصبحت التعديلات ظاهرة فوراً في سوق LOOPA.'
+            ),
+      type: rpcRes.requires_kyc || needsAdminApproval ? 'success' : 'realtime',
     });
     navigate(`/items/${resultData.id}`);
   };
@@ -357,10 +467,10 @@ export function ListItemPage() {
     condition,
     daily_price_mad: dailyPriceMad,
     quality_score: smartPricing.qualityScore,
-    city,
-    neighborhood,
+    city: getLocalizedCityName(localizedCityObj, safeLang),
+    neighborhood: getLocalizedNeighborhoodName(localizedNeighborhoodObj, safeLang),
     photos,
-    delivery_available: deliveryAvailable,
+    delivery_available: allowsDelivery,
     instant_booking: instantBooking,
     last_minute_discount_pct: lastMinuteDiscountPct,
     resell_enabled: resellEnabled,
@@ -430,7 +540,7 @@ export function ListItemPage() {
         {[
           { n: 1, label: tr('01. Gear & Photos', '01. Matériel & Photos', '01. المعدات والصور') },
           { n: 2, label: tr('02. Smart Pricing & Resell', '02. Tarif Intelligent & Vente', '02. التسعير الذكي والبيع') },
-          { n: 3, label: tr('03. Location, Delivery & Submit', '03. Lieu, Livraison & Envoi', '03. الموقع، التوصيل والنشر') },
+          { n: 3, label: t('step3TabLabel') !== 'step3TabLabel' ? t('step3TabLabel') : tr('03. Location, Availability & Publish', '03. Lieu, Disponibilité & Publier', '03. الموقع، التوفر والنشر') },
         ].map((s) => (
           <button
             key={s.n}
@@ -695,120 +805,56 @@ export function ListItemPage() {
             )}
 
             {step === 3 && (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold mb-1.5">
-                      {tr('City', 'Ville', 'المدينة')}
-                    </label>
-                    <ModernSelect
-                      value={city}
-                      onChange={(e) => {
-                        const nextCity = e.target.value;
-                        setCity(nextCity);
-                        const obj = MOROCCAN_CITIES.find((c) => c.name === nextCity);
-                        if (obj) setNeighborhood(obj.neighborhoods[0]);
-                      }}
-                      icon={MapPin}
-                      ariaLabel={tr('City', 'Ville', 'المدينة')}
-                      searchPlaceholder={tr('Search city...', 'Chercher une ville...', 'ابحث عن مدينة...')}
-                      options={getCitySelectOptions(lang)}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold mb-1.5">
-                      {tr('Neighborhood', 'Quartier', 'الحي')}
-                    </label>
-                    <ModernSelect
-                      value={neighborhood}
-                      onChange={(e) => setNeighborhood(e.target.value)}
-                      icon={Compass}
-                      ariaLabel={tr('Neighborhood', 'Quartier', 'الحي')}
-                      searchPlaceholder={tr('Search neighborhood...', 'Chercher un quartier...', 'ابحث عن حي...')}
-                      options={selectedCityObj.neighborhoods.map((n) => ({ value: n, label: n }))}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <label className="flex items-center justify-between rounded-2xl p-3.5 bg-slate-100 dark:bg-white/5 cursor-pointer text-xs">
-                    <span className="font-semibold">
-                      {tr('Instant Booking (Auto-confirm dates)', 'Réservation Instantanée (Confirmation auto)', 'حجز فوري (تأكيد تلقائي للتواريخ)')}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={instantBooking}
-                      onChange={(e) => setInstantBooking(e.target.checked)}
-                      className="accent-emerald-500"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between rounded-2xl p-3.5 bg-slate-100 dark:bg-white/5 cursor-pointer text-xs">
-                    <span className="font-semibold">
-                      {tr('Enable LOOPA Delivery Courier', 'Activer la livraison coursier LOOPA', 'تفعيل التوصيل عبر ساعي LOOPA')}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={deliveryAvailable}
-                      onChange={(e) => setDeliveryAvailable(e.target.checked)}
-                      className="accent-[#F97316]"
-                    />
-                  </label>
-                </div>
-
-                {deliveryAvailable && (
-                  <div>
-                    <label className="block text-xs font-semibold mb-1.5">
-                      {tr('Courier Fee (MAD)', 'Frais de livraison (MAD)', 'رسوم التوصيل (درهم)')}
-                    </label>
-                    <ModernNumberInput
-                      min={0}
-                      step={5}
-                      unit={currencyUnit}
-                      value={deliveryFeeMad}
-                      onChange={setDeliveryFeeMad}
-                      ariaLabel={tr('Courier Fee', 'Frais de livraison', 'رسوم التوصيل')}
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-xs font-semibold mb-1.5">
-                    {tr(
-                      'Smart Calendar Blocked Dates (YYYY-MM-DD, comma separated)',
-                      'Dates bloquées (AAAA-MM-JJ, séparées par une virgule)',
-                      'التواريخ غير المتاحة (YYYY-MM-DD، مفصولة بفاصلة)'
-                    )}
-                  </label>
-                  <input
-                    type="text"
-                    value={blockedDatesInput}
-                    onChange={(e) => setBlockedDatesInput(e.target.value)}
-                    placeholder="2026-12-20, 2026-12-21"
-                    dir="ltr"
-                    className="w-full rounded-xl bg-slate-100 dark:bg-[#090B10] border border-slate-200 dark:border-white/10 px-3.5 py-2.5 text-xs font-mono"
-                  />
-                </div>
-
-                <div className="flex gap-3 pt-2">
-                  <button type="button" onClick={() => setStep(2)} className="rounded-xl glass-pill px-5 py-2.5 text-xs font-bold">
-                    {isRtl ? '→' : '←'} {tr('Back', 'Retour', 'رجوع')}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex-1 rounded-xl bg-loop-gradient py-3 text-sm font-bold text-white shadow-glow hover:opacity-95 disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    {submitting
-                      ? tr('Submitting...', 'Envoi en cours...', 'جاري الحفظ...')
-                      : isEditMode
-                        ? editRequiresReview
-                          ? tr('Save Edits & Resubmit', 'Enregistrer & Soumettre', 'حفظ التعديلات وإعادة الإرسال')
-                          : tr('Save Changes Live', 'Enregistrer en Direct', 'حفظ التغييرات فوراً')
-                        : tr('Publish & Broadcast Live', 'Publier en Direct', 'نشر وبث الإعلان مباشرة')}
-                  </button>
-                </div>
-              </>
+              <Step3LocationAvailability
+                cityId={cityId}
+                neighborhoodId={neighborhoodId}
+                exactLat={exactLat}
+                exactLng={exactLng}
+                onChangeCity={(nextCityId, nextCityEn, nextNId, nextNEn, lat, lng) => {
+                  setCityId(nextCityId);
+                  setCity(nextCityEn);
+                  setNeighborhoodId(nextNId);
+                  setNeighborhood(nextNEn);
+                  setExactLat(lat);
+                  setExactLng(lng);
+                }}
+                onChangeNeighborhood={(nextNId, nextNEn, lat, lng) => {
+                  setNeighborhoodId(nextNId);
+                  setNeighborhood(nextNEn);
+                  setExactLat(lat);
+                  setExactLng(lng);
+                }}
+                onChangePin={(lat, lng) => {
+                  setExactLat(lat);
+                  setExactLng(lng);
+                }}
+                allowsDelivery={allowsDelivery}
+                onToggleDelivery={setAllowsDelivery}
+                allowsPickup={allowsPickup}
+                onTogglePickup={setAllowsPickup}
+                privatePickupNotes={privatePickupNotes}
+                onChangePickupNotes={setPrivatePickupNotes}
+                instantBooking={instantBooking}
+                onChangeInstantBooking={setInstantBooking}
+                minNoticeHours={minNoticeHours}
+                onChangeMinNoticeHours={setMinNoticeHours}
+                minRentalDays={minRentalDays}
+                onChangeMinRentalDays={setMinRentalDays}
+                blockedDates={blockedDates}
+                onChangeBlockedDates={setBlockedDates}
+                depositMad={depositMad}
+                dailyPriceMad={dailyPriceMad}
+                isKycVerified={isOwnerKycVerified}
+                isEditMode={isEditMode}
+                editRequiresReview={editRequiresReview}
+                submitting={submitting}
+                validationIssue={validationIssue}
+                onJumpToStep={(targetStep) => {
+                  setValidationIssue(null);
+                  setStep(targetStep);
+                }}
+                onBack={() => setStep(2)}
+              />
             )}
           </SpotlightCard>
         </form>

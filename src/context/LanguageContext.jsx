@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 const TRANSLATIONS = {
   en: {
@@ -42,6 +42,20 @@ const TRANSLATIONS = {
     forgotPassword: 'Forgot password?',
     noMatchingGear: 'No matching gear found right now',
     resetFilters: 'Reset Filters',
+    ownerCalendarTitle: 'Owner Availability Calendar',
+    handoverOptionsTitle: 'Handover & Delivery Options',
+    bookingModeTitle: 'Booking Mode & Preparation Rules',
+    step3TabLabel: '03. Location, Availability & Publish',
+    sortNewest: 'Newest',
+    sortFeatured: 'Featured',
+    sortNearest: 'Nearest',
+    sortPriceAsc: 'Price: Low–High',
+    sortRatingDesc: 'Top Rated',
+    clearFilters: 'Clear Filters',
+    resetAllFilters: 'Reset All Filters',
+    newListingBadge: 'NEW',
+    liveNewListing: 'new listing — click to view',
+    liveNewListings: 'new listings — click to view',
   },
   fr: {
     marketplace: 'Marketplace',
@@ -84,6 +98,20 @@ const TRANSLATIONS = {
     forgotPassword: 'Mot de passe oublié ?',
     noMatchingGear: 'Aucun équipement correspondant trouvé',
     resetFilters: 'Réinitialiser',
+    ownerCalendarTitle: 'Calendrier de Disponibilité',
+    handoverOptionsTitle: 'Options de Remise & Livraison',
+    bookingModeTitle: 'Mode de Réservation & Règles',
+    step3TabLabel: '03. Lieu, Disponibilité & Publier',
+    sortNewest: 'Plus récents',
+    sortFeatured: 'Populaires',
+    sortNearest: 'Plus proches',
+    sortPriceAsc: 'Prix croissant',
+    sortRatingDesc: 'Mieux notés',
+    clearFilters: 'Effacer',
+    resetAllFilters: 'Réinitialiser tout',
+    newListingBadge: 'NOUVEAU',
+    liveNewListing: 'nouvelle annonce — cliquer pour voir',
+    liveNewListings: 'nouvelles annonces — cliquer pour voir',
   },
   ar: {
     marketplace: 'السوق',
@@ -126,6 +154,20 @@ const TRANSLATIONS = {
     forgotPassword: 'نسيت كلمة المرور؟',
     noMatchingGear: 'لا توجد معدات مطابقة حالياً',
     resetFilters: 'إعادة ضبط الفلاتر',
+    ownerCalendarTitle: 'تقويم التوفر للمالك',
+    handoverOptionsTitle: 'خيارات التسليم والتوصيل',
+    bookingModeTitle: 'وضع الحجز وقواعد التحضير',
+    step3TabLabel: '03. الموقع، التوفر والنشر',
+    sortNewest: 'الأحدث',
+    sortFeatured: 'الأكثر طلباً',
+    sortNearest: 'الأقرب إليك',
+    sortPriceAsc: 'الأقل سعراً',
+    sortRatingDesc: 'الأعلى تقييماً',
+    clearFilters: 'مسح الكل',
+    resetAllFilters: 'إعادة ضبط جميع الفلاتر',
+    newListingBadge: 'جديد • NEW',
+    liveNewListing: 'إعلان جديد — اضغط للتحديث',
+    liveNewListings: 'إعلانات جديدة — اضغط للتحديث',
   },
 };
 
@@ -313,8 +355,13 @@ export function LanguageProvider({ children }) {
     [lang]
   );
 
+  const value = useMemo(
+    () => ({ lang, setLang, cycleLang, isRtl: lang === 'ar', t, tr }),
+    [lang, cycleLang, t, tr]
+  );
+
   return (
-    <LanguageContext.Provider value={{ lang, setLang, cycleLang, isRtl: lang === 'ar', t, tr }}>
+    <LanguageContext.Provider value={value}>
       {children}
     </LanguageContext.Provider>
   );

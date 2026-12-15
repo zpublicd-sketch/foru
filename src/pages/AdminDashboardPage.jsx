@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
@@ -48,26 +48,21 @@ import { KycAuditModal } from '../components/admin/KycAuditModal';
 import { MaintenanceControlCard, MaintenanceStatusStrip } from '../components/admin/MaintenanceControlCard';
 import { PlatformSettingsCard } from '../components/admin/PlatformSettingsCard';
 import { AiConciergeSettingsCard } from '../components/admin/AiConciergeSettingsCard';
+import { ModerationIncidentsPanel } from '../components/admin/ModerationIncidentsPanel';
 import { DirectChatBox } from '../components/chat/DirectChatBox';
+import { UserAvatar } from '../components/ui/UserAvatar';
 import { getItemStatusMeta, requiresModerationReview } from '../utils/loopaLogic';
 
 function UserAvatarThumb({ profile }) {
-  const [broken, setBroken] = useState(false);
-  const initial = (profile?.full_name || profile?.email || 'L')[0].toUpperCase();
-  if (profile?.avatar_url && !broken) {
-    return (
-      <img
-        src={profile.avatar_url}
-        alt={profile.full_name || 'User'}
-        onError={() => setBroken(true)}
-        className="w-9 h-9 rounded-full object-cover shrink-0 border border-slate-200 dark:border-white/15"
-      />
-    );
-  }
   return (
-    <span className="w-9 h-9 rounded-full bg-loop-gradient text-white font-display font-bold text-xs flex items-center justify-center shrink-0">
-      {initial}
-    </span>
+    <UserAvatar
+      src={profile?.avatar_url}
+      name={profile?.full_name || profile?.email || 'L'}
+      alt={profile?.full_name || 'User'}
+      sizeClass="w-9 h-9"
+      textClass="font-bold text-xs"
+      imgClassName="border border-slate-200 dark:border-white/15"
+    />
   );
 }
 
@@ -87,7 +82,9 @@ export function AdminDashboardPage() {
     (n) => !n.is_read && (['kyc', 'dispute'].includes(n.type) || n.link === '/admin')
   ).length;
 
-  const [activeTab, setActiveTab] = useState('overview'); // overview | users | catalog | moderation | chat | audit | settings
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'overview'); // overview | users | catalog | moderation | chat-moderation | chat | audit | settings
+  const [pendingAppealsCount, setPendingAppealsCount] = useState(0);
   const [profiles, setProfiles] = useState([]);
   const [items, setItems] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -146,7 +143,7 @@ export function AdminDashboardPage() {
 
   const loadAll = useCallback(async () => {
     if (!supabase) return;
-    const [pRes, iRes, bRes, dRes, repRes, legRes, audRes] = await Promise.all([
+    const [pRes, iRes, bRes, dRes, repRes, legRes, audRes, appRes] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
       supabase.from('items').select('*').order('created_at', { ascending: false }),
       supabase.from('bookings').select(BOOKING_SAFE_COLUMNS).order('created_at', { ascending: false }),
@@ -159,6 +156,7 @@ export function AdminDashboardPage() {
         .eq('status', 'open')
         .order('created_at', { ascending: false }),
       supabase.from('admin_audit_logs').select('*').order('created_at', { ascending: false }).limit(60),
+      supabase.from('suspension_appeals').select('id').eq('status', 'pending'),
     ]);
     setProfiles(pRes.data || []);
     setItems(iRes.data || []);
@@ -167,6 +165,7 @@ export function AdminDashboardPage() {
     setReports(repRes.data || []);
     setLegacyReports(legRes.data || []);
     setAuditLogs(audRes.data || []);
+    setPendingAppealsCount(Array.isArray(appRes?.data) ? appRes.data.length : 0);
   }, []);
 
   useEffect(() => {
@@ -183,6 +182,7 @@ export function AdminDashboardPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, loadAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_audit_logs' }, loadAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, loadAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'suspension_appeals' }, loadAll)
       .subscribe();
 
     const onFocusOrVisible = () => {
@@ -669,7 +669,7 @@ export function AdminDashboardPage() {
   };
 
   // KPIs
-  const activeUsersCount = profiles.filter((p) => p.account_status !== 'suspended').length;
+  const activeUsersCount = profiles.filter((p) => !['suspended', 'banned'].includes(p.account_status)).length;
   const activeItemsCount = items.filter((i) => i.status === 'available').length;
   const activeBookingsCount = bookings.filter((b) =>
     ['pending', 'confirmed', 'handover_verified', 'active', 'return_verified', 'disputed'].includes(b.status)
@@ -685,8 +685,8 @@ export function AdminDashboardPage() {
 
   const filteredProfiles = useMemo(() => {
     return profiles.filter((p) => {
-      if (userFilter === 'active' && p.account_status === 'suspended') return false;
-      if (userFilter === 'suspended' && p.account_status !== 'suspended') return false;
+      if (userFilter === 'active' && ['suspended', 'banned'].includes(p.account_status)) return false;
+      if (userFilter === 'suspended' && !['suspended', 'banned'].includes(p.account_status)) return false;
       if (userFilter === 'pending_kyc' && p.kyc_status !== 'pending') return false;
       if (userFilter === 'approved' && !['approved', 'verified'].includes(p.kyc_status)) return false;
       if (!userSearch.trim()) return true;
@@ -755,6 +755,7 @@ export function AdminDashboardPage() {
     { id: 'users', label: tr('Users', 'Utilisateurs', 'المستخدمون'), icon: Users, badge: profiles.length },
     { id: 'catalog', label: tr('Items & Bookings', 'Annonces & Résas', 'الإعلانات والحجوزات'), icon: Package, badge: activeBookingsCount },
     { id: 'moderation', label: tr('Reports & Disputes', 'Signalements & Litiges', 'البلاغات والنزاعات'), icon: Flag, badge: openModerationCount },
+    { id: 'chat-moderation', label: tr('Chat Security & Appeals', 'Sécurité Chat & Recours', 'أمان المحادثات والاعتراضات'), icon: ShieldAlert, badge: pendingAppealsCount },
     { id: 'chat', label: tr('Support Chat', 'Chat Direct', 'المحادثة المباشرة'), icon: MessageSquare, badge: 0 },
     { id: 'audit', label: tr('Audit Log', 'Journal d’Audit', 'سجل الرقابة'), icon: ClipboardList, badge: 0 },
     { id: 'settings', label: tr('Settings', 'Paramètres', 'الإعدادات'), icon: Settings, badge: 0, alertDot: maintenanceMode },
@@ -941,7 +942,7 @@ export function AdminDashboardPage() {
               </p>
             ) : (
               <div className="space-y-4">
-                <div className="flex gap-2 overflow-x-auto pb-1">
+                <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
                   {disputes.map((d) => (
                     <button
                       key={d.id}
@@ -1048,7 +1049,7 @@ export function AdminDashboardPage() {
               <tbody className="divide-y divide-slate-200/60 dark:divide-white/5">
                 {filteredProfiles.map((p) => {
                   const hasDocs = Boolean(p.cin_doc_url || p.selfie_url);
-                  const isSuspended = p.account_status === 'suspended';
+                  const isSuspended = ['suspended', 'banned'].includes(p.account_status);
                   const isApproved = ['approved', 'verified'].includes(p.kyc_status);
                   return (
                     <tr key={p.id}>
@@ -1087,7 +1088,13 @@ export function AdminDashboardPage() {
                       <td className="py-2.5 px-3 font-mono space-y-1">
                         <div>
                           <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${isSuspended ? 'bg-rose-500/20 text-rose-400' : 'bg-emerald-500/15 text-emerald-400'}`}>
-                            {isSuspended ? tr('Suspended', 'Suspendu', 'معلق') : tr('Active', 'Actif', 'نشط')}
+                            {p.account_status === 'banned'
+                              ? tr('Banned', 'Banni', 'محظور')
+                              : isSuspended
+                                ? tr('Suspended', 'Suspendu', 'معلق')
+                                : p.account_status === 'warned'
+                                  ? tr('Warned', 'Averti', 'محذر')
+                                  : tr('Active', 'Actif', 'نشط')}
                           </span>
                         </div>
                         <div className={`text-[10px] ${isApproved ? 'text-emerald-400' : 'text-amber-400'}`}>
@@ -1507,7 +1514,7 @@ export function AdminDashboardPage() {
               <p className="text-xs text-slate-400 py-8 text-center">{tr('No disputes open.', 'Aucun litige.', 'لا توجد نزاعات.')}</p>
             ) : (
               <div className="space-y-4">
-                <div className="flex gap-2 overflow-x-auto pb-1">
+                <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
                   {disputes.map((d) => (
                     <button
                       key={d.id}
@@ -1544,6 +1551,15 @@ export function AdminDashboardPage() {
         </div>
       )}
 
+      {/* TAB 4B: AI Chat Security & Appeals */}
+      {activeTab === 'chat-moderation' && (
+        <ModerationIncidentsPanel
+          profiles={profiles}
+          onAfterChange={loadAll}
+          onPendingCountChange={setPendingAppealsCount}
+        />
+      )}
+
       {/* TAB 5: Direct Admin-to-User Chat (Stealth Read Mode) */}
       {activeTab === 'chat' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1572,7 +1588,7 @@ export function AdminDashboardPage() {
               </div>
             </div>
 
-            <div className="space-y-1.5 max-h-[420px] overflow-y-auto pe-1">
+            <div className="space-y-1.5 max-h-[420px] overflow-y-auto pe-1 no-scrollbar">
               {chatSelectableUsers.map((u) => {
                 const selected = chatTargetUser?.id === u.id;
                 return (

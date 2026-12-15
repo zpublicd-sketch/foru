@@ -1,14 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Check, CheckCheck, EyeOff, Loader2, MessageSquare, Send, ShieldCheck } from 'lucide-react';
+import {
+  AlertTriangle,
+  Camera,
+  Check,
+  CheckCheck,
+  EyeOff,
+  Loader2,
+  MessageSquare,
+  Send,
+  ShieldAlert,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
 import { useRealtimeChat } from '../../hooks/useRealtimeChat';
 import { uploadToBucket } from '../../lib/supabase';
+import { UserAvatar } from '../ui/UserAvatar';
 
 /**
  * Reusable Realtime chat window supporting both User-to-User chats (with Delivered ✓ / Seen ✓✓)
  * and Admin-to-User chats (Stealth Read Mode — read receipts strictly hidden/disabled).
+ * Protected by the 3-Stage AI Moderation Gateway & persistent LOOPA Safety Banner.
  */
 export function DirectChatBox({
   conversationId = null,
@@ -18,8 +32,8 @@ export function DirectChatBox({
   heightClass = 'h-[480px]',
   headerSubtitle = '',
 }) {
-  const { user, isAdmin } = useAuth();
-  const { tr } = useLanguage();
+  const { user, profile, isAdmin, refreshProfile } = useAuth();
+  const { lang, tr } = useLanguage();
   const { addToast } = useToast();
 
   const { messages, loading, sendMessage } = useRealtimeChat({
@@ -33,6 +47,7 @@ export function DirectChatBox({
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [blockedAlert, setBlockedAlert] = useState(null);
   const scrollRef = useRef(null);
 
   const effectiveAdminPrivacy = Boolean(isAdminThread || isAdmin || otherUser?.role === 'admin');
@@ -40,6 +55,11 @@ export function DirectChatBox({
     otherUser?.role === 'admin'
       ? tr('LOOPA Trust & Support', 'Support LOOPA', 'دعم وإدارة LOOPA')
       : otherUser?.business_name || otherUser?.full_name || otherUser?.email || tr('LOOPA Member', 'Membre LOOPA', 'عضو LOOPA');
+
+  const isAccountSuspended =
+    profile?.account_status === 'banned' ||
+    (profile?.account_status === 'suspended' &&
+      (!profile?.suspended_until || new Date(profile.suspended_until) > new Date()));
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -49,37 +69,74 @@ export function DirectChatBox({
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!user?.id || !otherUser?.id || !text.trim() || sending) return;
+    if (!user?.id || !otherUser?.id || !text.trim() || sending || isAccountSuspended) return;
     setSending(true);
-    const { error } = await sendMessage({
-      senderId: user.id,
+    setBlockedAlert(null);
+
+    const { error, data, blocked } = await sendMessage({
       receiverId: otherUser.id,
       content: text.trim(),
     });
     setSending(false);
+
     if (error) {
-      addToast({ title: tr('Message failed', 'Échec d’envoi', 'فشل إرسال الرسالة'), description: error.message, type: 'error' });
+      addToast({
+        title: tr('Message failed', 'Échec d’envoi', 'فشل إرسال الرسالة'),
+        description: error.message,
+        type: 'error',
+      });
       return;
     }
+
+    if (blocked || data?.blocked) {
+      const reasonMsg =
+        lang === 'ar'
+          ? data?.reason_ar || data?.reason_en || 'تم حظر الرسالة لحماية أمان المنصة.'
+          : data?.reason_en || 'Your message was blocked by LOOPA Trust & Safety.';
+
+      setBlockedAlert({
+        reason: reasonMsg,
+        violationType: data?.violation_type || 'off_platform_bypass',
+        accountStatus: data?.account_status || '',
+      });
+
+      if (data?.account_status && ['suspended', 'banned'].includes(data.account_status)) {
+        await refreshProfile?.();
+      }
+      return;
+    }
+
     setText('');
   };
 
   const handleUploadImage = async (e) => {
     const inputEl = e.target;
     const file = inputEl.files?.[0];
-    if (!file || !user?.id || !otherUser?.id || uploadingImg) return;
+    if (!file || !user?.id || !otherUser?.id || uploadingImg || isAccountSuspended) return;
     setUploadingImg(true);
     try {
       const url = await uploadToBucket('chat-attachments', file, conversationId || bookingId || user.id);
-      const { error } = await sendMessage({
-        senderId: user.id,
+      const { error, data, blocked } = await sendMessage({
         receiverId: otherUser.id,
         content: `[IMG]${url}`,
         attachmentUrl: url,
       });
       if (error) throw error;
+      if (blocked || data?.blocked) {
+        setBlockedAlert({
+          reason:
+            lang === 'ar'
+              ? data?.reason_ar || 'تم حظر المرفق.'
+              : data?.reason_en || 'Attachment blocked by safety filter.',
+          violationType: data?.violation_type || 'off_platform_bypass',
+        });
+      }
     } catch (err) {
-      addToast({ title: tr('Upload failed', 'Échec de l’envoi', 'فشل الرفع'), description: err.message, type: 'error' });
+      addToast({
+        title: tr('Upload failed', 'Échec de l’envoi', 'فشل الرفع'),
+        description: err.message,
+        type: 'error',
+      });
     } finally {
       setUploadingImg(false);
       inputEl.value = '';
@@ -91,17 +148,12 @@ export function DirectChatBox({
       {/* Chat Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-white/10">
         <div className="flex items-center gap-2.5 min-w-0">
-          {otherUser?.avatar_url ? (
-            <img
-              src={otherUser.avatar_url}
-              alt={otherDisplayName}
-              className="w-9 h-9 rounded-full object-cover shrink-0 border border-white/15"
-            />
-          ) : (
-            <span className="w-9 h-9 rounded-full bg-loop-gradient text-white font-display font-bold text-xs flex items-center justify-center shrink-0">
-              {otherDisplayName[0]?.toUpperCase() || 'L'}
-            </span>
-          )}
+          <UserAvatar
+            src={otherUser?.avatar_url}
+            name={otherDisplayName}
+            sizeClass="w-9 h-9"
+            textClass="font-bold text-xs"
+          />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <h4 className="font-display font-bold text-sm text-slate-900 dark:text-white truncate">
@@ -129,6 +181,20 @@ export function DirectChatBox({
           <span className="text-[10px] font-mono text-emerald-400">● {tr('Live', 'En direct', 'مباشر')}</span>
         </div>
       </div>
+
+      {/* Persistent LOOPA Safety Banner */}
+      {!effectiveAdminPrivacy && (
+        <div className="mt-2.5 rounded-2xl border border-amber-500/25 bg-gradient-to-r from-[#E84393]/10 via-amber-500/10 to-[#F97316]/10 px-3 py-2 flex items-start gap-2 text-[11px] text-slate-700 dark:text-slate-200">
+          <ShieldAlert className="w-4 h-4 text-[#F97316] shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            {tr(
+              'For your Escrow protection, keep all conversations and payments on LOOPA. Sharing phone numbers, WhatsApp, or abusive language leads to automatic suspension.',
+              'Pour la protection de votre séquestre, gardez tous les échanges et paiements sur LOOPA. Partager un numéro, WhatsApp ou des propos abusifs entraîne une suspension automatique.',
+              'لحماية أموال الضمان (Escrow)، أبقِ جميع المحادثات والمدفوعات داخل LOOPA. مشاركة أرقام الهاتف أو واتساب أو استخدام ألفاظ مسيئة يؤدي إلى إيقاف الحساب تلقائياً.'
+            )}
+          </p>
+        </div>
+      )}
 
       {/* Messages Feed */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain py-4 space-y-3 pe-1">
@@ -161,8 +227,8 @@ export function DirectChatBox({
             const timeStr = m.created_at
               ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
               : '';
-            // Strictly hide "Seen" status on ALL Admin threads or messages involving an Admin
-            const showReadReceipt = isMine && !effectiveAdminPrivacy && !m.is_admin_message && m.message_type !== 'otp_event';
+            const showReadReceipt =
+              isMine && !effectiveAdminPrivacy && !m.is_admin_message && m.message_type !== 'otp_event';
 
             return (
               <div key={m.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
@@ -215,19 +281,45 @@ export function DirectChatBox({
         )}
       </div>
 
+      {/* Inline Blocked Message Alert */}
+      {blockedAlert && (
+        <div
+          role="alert"
+          className="mb-2.5 rounded-2xl border border-rose-500/40 bg-rose-500/15 backdrop-blur-md px-3.5 py-2.5 text-xs text-rose-200 flex items-start justify-between gap-2.5"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-bold text-rose-300">
+                {tr('Message Blocked by LOOPA Safety Shield', 'Message bloqué par LOOPA Sécurité', 'تم حظر الرسالة بواسطة درع الأمان')}
+              </p>
+              <p className="text-[11px] leading-relaxed text-rose-200/90">{blockedAlert.reason}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBlockedAlert(null)}
+            aria-label={tr('Dismiss', 'Fermer', 'إغلاق')}
+            className="text-rose-300 hover:text-white shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Composer */}
       <form onSubmit={handleSend} className="pt-3 border-t border-slate-200 dark:border-white/10 flex gap-2">
         <label
           title={tr('Attach photo (max 5 MB)', 'Joindre photo (max 5 Mo)', 'إرفاق صورة (حد أقصى 5 ميغابايت)')}
           className={`cursor-pointer inline-flex items-center justify-center rounded-xl bg-slate-100 dark:bg-[#090B10] border border-slate-200 dark:border-white/10 px-3 py-2 text-slate-500 hover:text-[#E84393] transition-colors ${
-            uploadingImg ? 'opacity-50 pointer-events-none' : ''
+            uploadingImg || isAccountSuspended ? 'opacity-50 pointer-events-none' : ''
           }`}
         >
           <Camera className="w-4 h-4" />
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-            disabled={uploadingImg}
+            disabled={uploadingImg || isAccountSuspended}
             onChange={handleUploadImage}
             className="hidden"
           />
@@ -235,17 +327,25 @@ export function DirectChatBox({
         <input
           type="text"
           value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={tr('Write a message...', 'Écrire un message...', 'اكتب رسالتك...')}
-          className="flex-1 rounded-xl bg-slate-100 dark:bg-[#090B10] border border-slate-200 dark:border-white/10 px-3.5 py-2 text-xs focus:outline-none focus:border-[#E84393]"
+          disabled={isAccountSuspended}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (blockedAlert) setBlockedAlert(null);
+          }}
+          placeholder={
+            isAccountSuspended
+              ? tr('Chat disabled while account is suspended', 'Chat désactivé (compte suspendu)', 'المحادثة معطلة أثناء إيقاف الحساب')
+              : tr('Write a message...', 'Écrire un message...', 'اكتب رسالتك...')
+          }
+          className="flex-1 rounded-xl bg-slate-100 dark:bg-[#090B10] border border-slate-200 dark:border-white/10 px-3.5 py-2 text-xs focus:outline-none focus:border-[#E84393] disabled:opacity-50"
         />
         <button
           type="submit"
-          disabled={sending || !text.trim()}
-          className="rounded-xl bg-loop-gradient px-3.5 py-2 text-white disabled:opacity-50"
+          disabled={sending || !text.trim() || isAccountSuspended}
+          className="rounded-xl bg-loop-gradient px-3.5 py-2 text-white disabled:opacity-50 flex items-center justify-center"
           aria-label={tr('Send message', 'Envoyer', 'إرسال')}
         >
-          <Send className="w-4 h-4 rtl-flip" />
+          {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 rtl-flip" />}
         </button>
       </form>
     </div>

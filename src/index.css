@@ -39,11 +39,95 @@
     -moz-appearance: textfield;
     appearance: textfield;
   }
+
+  /* Global sleek LOOPA scrollbars — strip native arrow buttons & match dark/light glass UI */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.32) transparent;
+  }
+
+  html.dark * {
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-button,
+  ::-webkit-scrollbar-corner {
+    display: none;
+    width: 0;
+    height: 0;
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: rgba(148, 163, 184, 0.34);
+    border: 1px solid transparent;
+    background-clip: content-box;
+    transition: background 0.2s ease;
+  }
+
+  html.dark ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(232, 67, 147, 0.65);
+    border: 1px solid transparent;
+    background-clip: content-box;
+  }
+
+  /* Clean site-wide textarea ergonomics (no jagged corner resize grip) */
+  textarea {
+    resize: none;
+    scrollbar-width: none;
+  }
+
+  textarea::-webkit-scrollbar {
+    display: none;
+  }
+
+  textarea::-webkit-resizer {
+    display: none;
+  }
 }
 
 @layer components {
   .loopa-input {
-    @apply w-full rounded-2xl bg-slate-50/90 dark:bg-[#0D1017]/90 border border-slate-200/90 dark:border-white/10 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all duration-200 hover:border-slate-300 dark:hover:border-white/20 focus:outline-none focus:bg-white dark:focus:bg-[#121622] focus:border-[#E84393]/70 focus:ring-4 focus:ring-[#E84393]/15 disabled:opacity-50;
+    @apply w-full rounded-2xl bg-slate-50/90 dark:bg-[#0D1017]/90 border border-slate-200/90 dark:border-white/10 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-[color,background-color,border-color,box-shadow] duration-200 hover:border-slate-300 dark:hover:border-white/20 focus:outline-none focus:bg-white dark:focus:bg-[#121622] focus:border-[#E84393]/70 focus:ring-4 focus:ring-[#E84393]/15 disabled:opacity-50;
+  }
+
+  textarea.loopa-input {
+    @apply px-4 py-3 text-xs sm:text-sm leading-relaxed min-h-[84px] shadow-inner dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.03)];
+  }
+
+  .loopa-date-input {
+    color-scheme: light;
+    cursor: pointer;
+  }
+
+  html.dark .loopa-date-input {
+    color-scheme: dark;
+  }
+
+  .loopa-date-input::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.72;
+    transition: opacity 0.15s ease;
+  }
+
+  .loopa-date-input:hover::-webkit-calendar-picker-indicator {
+    opacity: 1;
   }
 
   .loopa-range {
@@ -115,11 +199,11 @@
   }
 
   .btn-loop-primary {
-    @apply transition-all duration-200 hover:brightness-110 hover:shadow-[0_0_28px_rgba(232,67,147,0.55)] active:brightness-95 disabled:hover:brightness-100;
+    @apply transition-[transform,opacity,filter,box-shadow] duration-200 hover:brightness-110 hover:shadow-[0_0_28px_rgba(232,67,147,0.55)] active:brightness-95 disabled:hover:brightness-100;
   }
 
   .btn-loop-secondary {
-    @apply transition-all duration-200 hover:border-[#E84393]/60 hover:bg-slate-100/90 dark:hover:bg-white/[0.12] hover:text-[#E84393] dark:hover:text-white hover:shadow-[0_0_20px_rgba(232,67,147,0.18)] active:brightness-95;
+    @apply transition-[transform,opacity,color,background-color,border-color,box-shadow] duration-200 hover:border-[#E84393]/60 hover:bg-slate-100/90 dark:hover:bg-white/[0.12] hover:text-[#E84393] dark:hover:text-white hover:shadow-[0_0_20px_rgba(232,67,147,0.18)] active:brightness-95;
   }
 }
 
@@ -133,6 +217,66 @@
 
   .glass-panel {
     @apply bg-white/80 dark:bg-[#171A23]/75 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-glass-light dark:shadow-glass;
+  }
+
+  /* Zero-cost frosted glass surface (layered translucent sheen + inset specular highlight, zero backdrop-blur) */
+  .glass-card {
+    background:
+      linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.96) 0%,
+        rgba(248, 250, 252, 0.9) 52%,
+        rgba(241, 245, 249, 0.92) 100%
+      );
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+      inset 0 0 0 1px rgba(15, 23, 42, 0.02),
+      0 10px 28px -12px rgba(15, 23, 42, 0.14);
+    transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+  }
+
+  .glass-card:hover {
+    border-color: rgba(232, 67, 147, 0.28);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 1),
+      0 16px 36px -14px rgba(15, 23, 42, 0.18);
+  }
+
+  html.dark .glass-card {
+    background:
+      radial-gradient(
+        120% 80% at 15% 0%,
+        rgba(232, 67, 147, 0.07) 0%,
+        rgba(249, 115, 22, 0.035) 38%,
+        transparent 70%
+      ),
+      linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.068) 0%,
+        rgba(255, 255, 255, 0.015) 38%,
+        rgba(15, 16, 26, 0.88) 100%
+      ),
+      rgba(14, 15, 24, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.11),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.02),
+      0 10px 30px -12px rgba(0, 0, 0, 0.55);
+  }
+
+  html.dark .glass-card:hover {
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
+      0 14px 36px -12px rgba(0, 0, 0, 0.65);
+  }
+
+  .loopa-card-cv {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 380px;
+    padding: 8px;
+    margin: -8px;
   }
 
   .glass-pill {
@@ -164,13 +308,17 @@
   z-index: 0;
 }
 
-.loopa-leaflet-shell .leaflet-pane {
+.loopa-leaflet-shell .leaflet-map-pane {
   z-index: 10 !important;
 }
 
 .loopa-leaflet-shell .leaflet-top,
 .loopa-leaflet-shell .leaflet-bottom {
   z-index: 20 !important;
+}
+
+.loopa-map-light {
+  background: #e8edf2;
 }
 
 .loopa-map-dark {
@@ -407,4 +555,57 @@ html.dark .loopa-popup-loc {
 
 .loopa-popup-btn:hover {
   filter: brightness(1.08);
+}
+
+/* Continuous GPU-composited preloader & progress animations (immune to React/Framer state resets) */
+@keyframes loopa-spin-infinite {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes loopa-bar-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes loopa-glow-breathe {
+  0%, 100% {
+    opacity: 0.65;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.loopa-loader-spin {
+  animation: loopa-spin-infinite 1.8s linear infinite;
+  will-change: transform;
+}
+
+.loopa-loader-bar {
+  animation: loopa-bar-sweep 1.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.loopa-loader-glow {
+  animation: loopa-glow-breathe 2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loopa-loader-spin,
+  .loopa-loader-bar,
+  .loopa-loader-glow {
+    animation: none;
+  }
 }

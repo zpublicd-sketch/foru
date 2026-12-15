@@ -105,6 +105,7 @@ export function useAnchoredPortal({ minWidth = 190, minSpaceBelow = 240, exactWi
       }
       setOpen(false);
     };
+    let scrollRaf = 0;
     const handleScroll = (e) => {
       if (popoverRef.current?.contains(e.target)) return;
       // Document-level window scroll moves absolute portals natively without JS lag
@@ -114,15 +115,20 @@ export function useAnchoredPortal({ minWidth = 190, minSpaceBelow = 240, exactWi
       ) {
         return;
       }
-      syncPosition(true);
+      if (scrollRaf) return;
+      scrollRaf = window.requestAnimationFrame(() => {
+        scrollRaf = 0;
+        syncPosition(true);
+      });
     };
     const handleResize = () => syncPosition(false);
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('scroll', handleScroll, true);
-    window.addEventListener('resize', handleResize);
+    window.addEventListener('scroll', handleScroll, { capture: true, passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
     return () => {
+      if (scrollRaf) window.cancelAnimationFrame(scrollRaf);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('scroll', handleScroll, true);

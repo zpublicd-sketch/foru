@@ -176,10 +176,20 @@ export function LoopaLeafletMap({
       attributionControl: true,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
       maxZoom: 19,
     }).addTo(map);
+
+    let switchedFallback = false;
+    osmLayer.on('tileerror', () => {
+      if (switchedFallback) return;
+      switchedFallback = true;
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 19,
+      }).addTo(map);
+    });
 
     const markersLayer = L.layerGroup().addTo(map);
     const userLayer = L.layerGroup().addTo(map);
@@ -212,6 +222,16 @@ export function LoopaLeafletMap({
       userLayerRef.current = null;
     };
   }, []);
+
+  // Re-sync Leaflet viewport dimensions cleanly when toggling Dark / Light theme
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return undefined;
+    const id = window.requestAnimationFrame(() => {
+      map.invalidateSize({ animate: false });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [isDark]);
 
   // Fly to selected city filter when user changes city dropdown
   useEffect(() => {
@@ -450,12 +470,16 @@ export function LoopaLeafletMap({
   };
 
   return (
-    <div className="relative flex-1 min-h-[260px] sm:min-h-[300px] lg:min-h-[340px] my-3 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 loopa-leaflet-shell">
-      {/* Leaflet Canvas Host (dir="ltr" keeps map pan/tiles aligned cleanly in Arabic RTL too) */}
+    <div
+      className={`relative flex-1 min-h-[260px] sm:min-h-[300px] lg:min-h-[340px] my-3 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 loopa-leaflet-shell ${
+        isDark ? 'loopa-map-dark' : 'loopa-map-light'
+      }`}
+    >
+      {/* Keep map container className static so React theme switches never strip Leaflet's .leaflet-container classes */}
       <div
         ref={mapContainerRef}
         dir="ltr"
-        className={`absolute inset-0 w-full h-full ${isDark ? 'loopa-map-dark' : ''}`}
+        className="absolute inset-0 w-full h-full"
       />
 
       {/* Subtle Floating Locate Me Button (always right-3 so it never collides with top-left zoom controls in RTL) */}

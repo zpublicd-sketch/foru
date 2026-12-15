@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { resolveKycUrl } from '../../lib/supabase';
 import { useLanguage } from '../../context/LanguageContext';
+import { UserAvatar } from '../ui/UserAvatar';
 
 function KycDocPanel({ title, rawUrl, timestamp, emptyLabel }) {
   const { tr } = useLanguage();
@@ -149,17 +150,14 @@ export function KycAuditModal({ userProfile, onClose, onDecision, busy = false }
             {/* Modal Top Bar */}
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-4">
               <div className="flex items-center gap-4 min-w-0">
-                {userProfile.avatar_url ? (
-                  <img
-                    src={userProfile.avatar_url}
-                    alt={userProfile.full_name || 'User Avatar'}
-                    className="w-16 h-16 rounded-full object-cover shrink-0 border-2 border-[#E84393]/40"
-                  />
-                ) : (
-                  <div className="w-16 h-16 rounded-full bg-loop-gradient text-white font-display font-bold text-2xl flex items-center justify-center shrink-0">
-                    {(userProfile.full_name || userProfile.email || 'L')[0].toUpperCase()}
-                  </div>
-                )}
+                <UserAvatar
+                  src={userProfile.avatar_url}
+                  name={userProfile.full_name || userProfile.email || 'L'}
+                  alt={userProfile.full_name || 'User Avatar'}
+                  sizeClass="w-16 h-16"
+                  textClass="font-bold text-2xl"
+                  imgClassName="border-2 border-[#E84393]/40"
+                />
 
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">

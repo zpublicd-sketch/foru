@@ -22,6 +22,7 @@ export function ModernDatePicker({
   value = '',
   onChange,
   min,
+  unavailableDates,
   placeholder,
   variant = 'default', // 'default' | 'inline'
   allowClear = true,
@@ -101,11 +102,15 @@ export function ModernDatePicker({
     for (let d = 1; d <= totalDays; d++) {
       const date = new Date(year, month, d);
       const iso = toIsoDate(date);
-      const disabled = Boolean(min && iso < min);
-      cells.push({ day: d, iso, disabled });
+      const isBeforeMin = Boolean(min && iso < min);
+      const isUnavailable = Boolean(
+        unavailableDates &&
+          (typeof unavailableDates.has === 'function' ? unavailableDates.has(iso) : false)
+      );
+      cells.push({ day: d, iso, disabled: isBeforeMin || isUnavailable, isUnavailable });
     }
     return cells;
-  }, [viewMonth, min]);
+  }, [viewMonth, min, unavailableDates]);
 
   const tomorrowIso = useMemo(() => {
     const d = new Date();
@@ -249,13 +254,15 @@ export function ModernDatePicker({
                         disabled={cell.disabled}
                         onClick={() => emitChange(cell.iso)}
                         className={`h-8 rounded-xl text-xs font-mono transition-all ${
-                          cell.disabled
-                            ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed'
-                            : isSelected
-                              ? 'bg-loop-gradient text-white font-bold shadow-sm'
-                              : isToday
-                                ? 'bg-[#E84393]/15 text-[#E84393] dark:text-rose-300 font-bold hover:bg-[#E84393]/20'
-                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10'
+                          cell.isUnavailable
+                            ? 'bg-red-500/20 text-red-400 line-through cursor-not-allowed'
+                            : cell.disabled
+                              ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                              : isSelected
+                                ? 'bg-loop-gradient text-white font-bold shadow-sm'
+                                : isToday
+                                  ? 'bg-[#E84393]/15 text-[#E84393] dark:text-rose-300 font-bold hover:bg-[#E84393]/20'
+                                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10'
                         }`}
                       >
                         {cell.day}

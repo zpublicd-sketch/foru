@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { SpotlightCard } from '../ui/SpotlightCard';
 import { DirectChatBox } from '../chat/DirectChatBox';
+import { UserAvatar } from '../ui/UserAvatar';
 
 export function MessagesInboxPanel({ bookings = [] }) {
   const { user } = useAuth();
@@ -107,17 +108,12 @@ export function MessagesInboxPanel({ bookings = [] }) {
                       : 'border-slate-200/70 dark:border-white/10 hover:bg-slate-100/70 dark:hover:bg-white/5'
                   }`}
                 >
-                  {conv.otherUser?.avatar_url ? (
-                    <img
-                      src={conv.otherUser.avatar_url}
-                      alt={displayName}
-                      className="w-10 h-10 rounded-full object-cover shrink-0 border border-white/15"
-                    />
-                  ) : (
-                    <span className="w-10 h-10 rounded-full bg-loop-gradient text-white font-display font-bold text-xs flex items-center justify-center shrink-0">
-                      {displayName[0]?.toUpperCase() || 'L'}
-                    </span>
-                  )}
+                  <UserAvatar
+                    src={conv.otherUser?.avatar_url}
+                    name={displayName}
+                    sizeClass="w-10 h-10"
+                    textClass="font-bold text-xs"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-bold text-xs text-slate-900 dark:text-white truncate">{displayName}</p>

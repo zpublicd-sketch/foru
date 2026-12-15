@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 
@@ -18,7 +18,7 @@ export function useNotifications(userId, scope = 'default') {
     }
     const { data } = await supabase
       .from('notifications')
-      .select('*')
+      .select('id, user_id, title, body, message, type, link, action_url, payload, is_read, created_at')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(30);
@@ -42,7 +42,7 @@ export function useNotifications(userId, scope = 'default') {
           if (scope === 'navbar') {
             addToast({
               title: payload.new.title,
-              description: payload.new.body,
+              description: payload.new.message || payload.new.body,
               type: 'realtime',
             });
           }
@@ -95,7 +95,13 @@ export function useNotifications(userId, scope = 'default') {
     [userId]
   );
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.is_read).length,
+    [notifications]
+  );
 
-  return { notifications, unreadCount, loading, markAllRead, markOneRead, refetch: fetchNotifications };
+  return useMemo(
+    () => ({ notifications, unreadCount, loading, markAllRead, markOneRead, refetch: fetchNotifications }),
+    [notifications, unreadCount, loading, markAllRead, markOneRead, fetchNotifications]
+  );
 }

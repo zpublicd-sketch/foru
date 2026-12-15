@@ -1,10 +1,9 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { LoopaLogo } from './LoopaLogo';
 
 export function PageLoader({ label }) {
-  const prefersReduced = useReducedMotion();
   const docLang = typeof document !== 'undefined' ? document.documentElement.lang : 'en';
   const displayLabel =
     label ||
@@ -31,29 +30,24 @@ export function PageLoader({ label }) {
       <div className="relative flex items-center justify-center">
         <div
           aria-hidden="true"
-          className="absolute -inset-6 rounded-full bg-gradient-to-tr from-[#E84393]/25 via-[#F97316]/20 to-emerald-500/15 blur-2xl animate-pulse"
+          className="loopa-loader-glow absolute -inset-6 rounded-full"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(232,67,147,0.28) 0%, rgba(249,115,22,0.18) 45%, transparent 72%)',
+          }}
         />
         <div className="relative z-10 w-16 h-16 flex items-center justify-center rounded-full glass-panel border border-[#E84393]/30 shadow-glow">
-          <motion.div
-            animate={prefersReduced ? undefined : { rotate: 360 }}
-            transition={{ repeat: Infinity, duration: 2.4, ease: 'linear' }}
-            className="flex items-center justify-center w-10 h-10"
-          >
+          <div className="loopa-loader-spin flex items-center justify-center w-10 h-10">
             <LoopaLogo size={38} showWordmark={false} />
-          </motion.div>
+          </div>
         </div>
       </div>
 
       <p className="mt-5 font-display font-bold text-sm tracking-wide text-slate-900 dark:text-white">
         {displayLabel}
       </p>
-      <div className="mt-2.5 w-44 h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-        <motion.div
-          className="h-full w-1/2 rounded-full bg-loop-gradient"
-          initial={{ x: '-100%' }}
-          animate={prefersReduced ? { x: '50%' } : { x: ['-100%', '220%'] }}
-          transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
-        />
+      <div dir="ltr" className="mt-2.5 w-44 h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+        <div className="loopa-loader-bar h-full w-1/2 rounded-full bg-loop-gradient" />
       </div>
       <p className="mt-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">{subtitle}</p>
     </motion.div>
@@ -88,14 +82,10 @@ export function TopProgressBar({ active = false }) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
+          dir="ltr"
           className="fixed top-0 inset-x-0 z-[95] h-1 bg-transparent overflow-hidden pointer-events-none"
         >
-          <motion.div
-            className="h-full w-1/3 bg-loop-gradient shadow-glow"
-            initial={{ x: '-100%' }}
-            animate={{ x: '340%' }}
-            transition={{ repeat: Infinity, duration: 1.05, ease: 'easeInOut' }}
-          />
+          <div className="loopa-loader-bar h-full w-1/2 bg-loop-gradient shadow-glow" />
         </motion.div>
       )}
     </AnimatePresence>

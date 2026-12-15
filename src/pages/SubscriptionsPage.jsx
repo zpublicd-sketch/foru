@@ -9,6 +9,7 @@ import { SpotlightCard } from '../components/ui/SpotlightCard';
 import { ZelligePattern } from '../components/ui/ZelligePattern';
 import { MetallicCard } from '../components/ui/MetallicCard';
 import { SlideOverDrawer } from '../components/ui/SlideOverDrawer';
+import { SubscriptionReferenceCard } from '../components/ui/SubscriptionStatusStrip';
 import { LOOPA_MEMBERSHIP, SUBSCRIPTION_PACKS, getMembershipDisplay, getPackDisplay } from '../utils/loopaLogic';
 import { topUpWallet } from '../utils/walletHelpers';
 
@@ -175,6 +176,11 @@ export function SubscriptionsPage() {
           </div>
         )}
       </div>
+
+      {/* Active Plan & Packs Reference Strip (shown when user has an active sub or pack) */}
+      {user && (membershipActive || subs.length > 0) && (
+        <SubscriptionReferenceCard variant="compact" subsOverride={subs} hideManageLink />
+      )}
 
       {/* Membership + 3D Metallic Card Preview */}
       <SpotlightCard innerClassName="p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center relative">

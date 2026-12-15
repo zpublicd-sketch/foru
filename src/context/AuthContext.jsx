@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { useToast } from './ToastContext';
 
@@ -119,14 +119,6 @@ export function AuthProvider({ children }) {
     try {
       const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
       if (!error && data) {
-        if (data.account_status === 'suspended') {
-          await forceSignOutDeletedUser(
-            data.suspension_reason
-              ? `Account suspended: ${data.suspension_reason}`
-              : 'Your account has been suspended by Admin.'
-          );
-          return null;
-        }
         // Sync Google / OAuth metadata (full_name, avatar_url, email) if missing on first login
         let resolvedRow = data;
         if (authUser) {
@@ -204,14 +196,6 @@ export function AuthProvider({ children }) {
             resolvedProfile = existingAfterConflict;
           }
           if (resolvedProfile) {
-            if (resolvedProfile.account_status === 'suspended') {
-              await forceSignOutDeletedUser(
-                resolvedProfile.suspension_reason
-                  ? `Account suspended: ${resolvedProfile.suspension_reason}`
-                  : 'Your account has been suspended by Admin.'
-              );
-              return null;
-            }
             hadProfileRef.current = true;
             setProfile(resolvedProfile);
             return resolvedProfile;
@@ -319,14 +303,6 @@ export function AuthProvider({ children }) {
         { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${user.id}` },
         (payload) => {
           if (payload.new) {
-            if (payload.new.account_status === 'suspended') {
-              forceSignOutDeletedUser(
-                payload.new.suspension_reason
-                  ? `Account suspended: ${payload.new.suspension_reason}`
-                  : 'Your account has been suspended by Admin.'
-              );
-              return;
-            }
             hadProfileRef.current = true;
             setProfile(payload.new);
           }
@@ -411,31 +387,54 @@ export function AuthProvider({ children }) {
     setProfile(null);
   }, []);
 
+  const refreshProfile = useCallback(
+    () => fetchProfile(user?.id, user, { syncEmail: true }),
+    [fetchProfile, user]
+  );
+
+  const authValue = useMemo(
+    () => ({
+      session,
+      user,
+      profile,
+      loading,
+      isConfigured: isSupabaseConfigured,
+      isAdmin: profile?.role === 'admin',
+      isBusiness: profile?.role === 'business' || profile?.account_mode === 'business',
+      isVerifiedOwner: Boolean(
+        profile?.verified_owner || ['approved', 'verified'].includes(profile?.kyc_status)
+      ),
+      oauthRedirectReady,
+      consumeOAuthRedirect,
+      passwordRecovery,
+      clearPasswordRecovery,
+      authCallbackNotice,
+      consumeAuthCallbackNotice,
+      refreshProfile,
+      switchAccountMode,
+      setSelfDeleting,
+      signOut,
+    }),
+    [
+      session,
+      user,
+      profile,
+      loading,
+      oauthRedirectReady,
+      consumeOAuthRedirect,
+      passwordRecovery,
+      clearPasswordRecovery,
+      authCallbackNotice,
+      consumeAuthCallbackNotice,
+      refreshProfile,
+      switchAccountMode,
+      setSelfDeleting,
+      signOut,
+    ]
+  );
+
   return (
-    <AuthContext.Provider
-      value={{
-        session,
-        user,
-        profile,
-        loading,
-        isConfigured: isSupabaseConfigured,
-        isAdmin: profile?.role === 'admin',
-        isBusiness: profile?.role === 'business' || profile?.account_mode === 'business',
-        isVerifiedOwner: Boolean(
-          profile?.verified_owner || ['approved', 'verified'].includes(profile?.kyc_status)
-        ),
-        oauthRedirectReady,
-        consumeOAuthRedirect,
-        passwordRecovery,
-        clearPasswordRecovery,
-        authCallbackNotice,
-        consumeAuthCallbackNotice,
-        refreshProfile: () => fetchProfile(user?.id, user, { syncEmail: true }),
-        switchAccountMode,
-        setSelfDeleting,
-        signOut,
-      }}
-    >
+    <AuthContext.Provider value={authValue}>
       {children}
     </AuthContext.Provider>
   );

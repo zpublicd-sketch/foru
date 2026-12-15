@@ -1,16 +1,18 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Bookmark, MapPin, ShieldCheck, ShoppingBag, Sparkles, Truck, Zap } from 'lucide-react';
+import { Bookmark, Clock, MapPin, ShieldCheck, ShoppingBag, Sparkles, Truck, Zap } from 'lucide-react';
 import { SpotlightCard } from './SpotlightCard';
 import { useLanguage } from '../../context/LanguageContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { CATEGORIES } from '../../utils/loopaLogic';
 
-export function ItemCard({ item, compact = false }) {
+export const ItemCard = React.memo(function ItemCard({ item, compact = false }) {
+  const navigate = useNavigate();
   const { lang, tr } = useLanguage();
   const { isFavorite, toggleFavorite } = useFavorites();
   const bookmarked = isFavorite(item.id);
+  const itemUrl = `/items/${item.id}`;
 
   const catObj = CATEGORIES.find((c) => c.id === item.category);
   const categoryLabel = catObj
@@ -39,19 +41,76 @@ export function ItemCard({ item, compact = false }) {
   const discountedPrice =
     discountPct > 0 ? Math.round(dailyPrice * (1 - discountPct / 100)) : dailyPrice;
 
+  const freshnessInfo = React.useMemo(() => {
+    if (!item?.created_at) return null;
+    const createdMs = new Date(item.created_at).getTime();
+    if (Number.isNaN(createdMs)) return null;
+    const diffMs = Math.max(0, Date.now() - createdMs);
+    const diffHours = diffMs / 3600000;
+    if (diffHours > 72) return null;
+
+    let relativeLabel = '';
+    if (diffHours < 1) {
+      const mins = Math.max(1, Math.floor(diffMs / 60000));
+      relativeLabel = tr(`${mins}m ago`, `il y a ${mins} min`, `منذ ${mins} د`);
+    } else if (diffHours < 24) {
+      const hrs = Math.floor(diffHours);
+      relativeLabel = tr(
+        `${hrs}h ago`,
+        `il y a ${hrs} h`,
+        hrs === 1 ? 'منذ ساعة' : hrs === 2 ? 'منذ ساعتين' : `منذ ${hrs} س`
+      );
+    } else {
+      const days = Math.floor(diffHours / 24);
+      relativeLabel = tr(
+        `${days}d ago`,
+        `il y a ${days} j`,
+        days === 1 ? 'منذ يوم' : days === 2 ? 'منذ يومين' : `منذ ${days} أيام`
+      );
+    }
+
+    return {
+      isNew: true,
+      relativeLabel,
+    };
+  }, [item?.created_at, tr]);
+
+  const handleCardKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      navigate(itemUrl);
+    }
+  };
+
   return (
-    <motion.div layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
-      <SpotlightCard className="h-full group" innerClassName="flex flex-col">
+    <div className="loopa-card-cv flex flex-col">
+      <SpotlightCard
+        role="link"
+        tabIndex={0}
+        aria-label={item.title}
+        onClick={() => navigate(itemUrl)}
+        onKeyDown={handleCardKeyDown}
+        className="flex-1 h-full group cursor-pointer hover:border-[#E84393]/45 focus:outline-none focus:ring-2 focus:ring-[#E84393]/50"
+        innerClassName="flex flex-col"
+      >
         {/* Warm Ivory Product Showcase Frame */}
         <div className={`relative m-2.5 rounded-2xl overflow-hidden bg-[#F6F4EE] ${compact ? 'aspect-[16/10]' : 'aspect-[4/3]'}`}>
           <img
             src={photo}
             alt={item.title}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
 
           {/* Top Left Badges */}
-          <div className="absolute top-2.5 start-2.5 flex flex-wrap items-center gap-1.5">
+          <div className="absolute top-2.5 start-2.5 flex flex-wrap items-center gap-1.5 max-w-[calc(100%-3.5rem)]">
+            {freshnessInfo?.isNew && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/95 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md shadow-emerald-500/30 border border-white/20">
+                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                {tr('NEW', 'NOUVEAU', 'جديد • NEW')}
+              </span>
+            )}
             {item.is_featured && (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/95 px-2.5 py-0.5 text-[10px] font-bold text-white shadow">
                 <Sparkles className="w-3 h-3" /> {tr('Featured', 'En Vedette', 'مميز')}
@@ -63,7 +122,7 @@ export function ItemCard({ item, compact = false }) {
               </span>
             )}
             {item.resell_enabled && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#090B10]/85 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-semibold text-amber-300 border border-amber-400/30">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#090B10]/90 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300 border border-amber-400/30">
                 <ShoppingBag className="w-3 h-3" /> {tr('Resell', 'Achat', 'شراء دائم')}
               </span>
             )}
@@ -78,14 +137,14 @@ export function ItemCard({ item, compact = false }) {
               toggleFavorite(item.id);
             }}
             aria-label={bookmarked ? tr('Remove from saved', 'Retirer des favoris', 'إزالة من المحفوظات') : tr('Save item', 'Enregistrer', 'حفظ')}
-            className="absolute top-2.5 end-2.5 p-2 rounded-full bg-[#090B10]/70 backdrop-blur-md text-white border border-white/15 hover:bg-[#090B10] transition-colors"
+            className="absolute top-2.5 end-2.5 p-2 rounded-full bg-[#090B10]/85 text-white border border-white/15 hover:bg-[#090B10] transition-colors"
           >
             <Bookmark className={`w-3.5 h-3.5 ${bookmarked ? 'fill-[#E84393] text-[#E84393]' : ''}`} />
           </button>
 
           {/* Bottom Quality Score & Instant Book */}
           <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between">
-            <span className="rounded-full bg-[#090B10]/80 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-mono font-semibold text-white border border-white/10">
+            <span className="rounded-full bg-[#090B10]/85 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-white border border-white/10">
               {tr('Quality', 'Qualité')} {item.quality_score || 95}/100
             </span>
             <div className="flex items-center gap-1">
@@ -116,15 +175,27 @@ export function ItemCard({ item, compact = false }) {
               <span className="inline-flex items-center gap-1 truncate">
                 <MapPin className="w-3 h-3 text-[#F97316] shrink-0" />
                 {item.city} • {item.neighborhood}
+                {item.distance_km != null && (
+                  <span className="ms-1 text-[10px] font-mono text-emerald-500">
+                    ({Number(item.distance_km).toFixed(1)} km)
+                  </span>
+                )}
               </span>
-              {item.owner?.verified_owner && (
-                <span className="inline-flex items-center gap-1 text-emerald-500 font-semibold shrink-0">
-                  <ShieldCheck className="w-3.5 h-3.5" /> {tr('Verified', 'Vérifié')}
-                </span>
-              )}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {freshnessInfo && (
+                  <span className="inline-flex items-center gap-0.5 text-[10px] text-emerald-500 font-semibold">
+                    <Clock className="w-3 h-3" /> {freshnessInfo.relativeLabel}
+                  </span>
+                )}
+                {item.owner?.verified_owner && (
+                  <span className="inline-flex items-center gap-1 text-emerald-500 font-semibold">
+                    <ShieldCheck className="w-3.5 h-3.5" /> {tr('Verified', 'Vérifié')}
+                  </span>
+                )}
+              </div>
             </div>
 
-            <Link to={`/items/${item.id}`} className="block mt-1">
+            <Link to={itemUrl} onClick={(e) => e.stopPropagation()} className="block mt-1">
               <h3 className="font-display font-bold text-base text-slate-900 dark:text-white group-hover:text-[#E84393] transition-colors line-clamp-1">
                 {item.title}
               </h3>
@@ -153,14 +224,15 @@ export function ItemCard({ item, compact = false }) {
             </div>
 
             <Link
-              to={`/items/${item.id}`}
-              className="rounded-xl bg-loop-gradient px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 active:scale-[0.97] transition-all"
+              to={itemUrl}
+              onClick={(e) => e.stopPropagation()}
+              className="rounded-xl bg-loop-gradient px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 active:scale-[0.97] transition-[opacity,transform]"
             >
               {item.instant_booking ? tr('Instant Book', 'Réserver') : tr('View Item', 'Voir')}
             </Link>
           </div>
         </div>
       </SpotlightCard>
-    </motion.div>
+    </div>
   );
-}
+});

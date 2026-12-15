@@ -92,17 +92,22 @@ export function FavoritesProvider({ children }) {
     [user?.id, favoriteSet, addToast, tr]
   );
 
+  const isFavorite = useCallback((itemId) => favoriteSet.has(itemId), [favoriteSet]);
+
+  const value = useMemo(
+    () => ({
+      favoriteIds,
+      favoriteSet,
+      isFavorite,
+      toggleFavorite,
+      loading,
+      refetch: fetchFavorites,
+    }),
+    [favoriteIds, favoriteSet, isFavorite, toggleFavorite, loading, fetchFavorites]
+  );
+
   return (
-    <FavoritesContext.Provider
-      value={{
-        favoriteIds,
-        favoriteSet,
-        isFavorite: (itemId) => favoriteSet.has(itemId),
-        toggleFavorite,
-        loading,
-        refetch: fetchFavorites,
-      }}
-    >
+    <FavoritesContext.Provider value={value}>
       {children}
     </FavoritesContext.Provider>
   );

@@ -9,6 +9,8 @@ import { SpotlightCard } from '../components/ui/SpotlightCard';
 import { ZelligePattern } from '../components/ui/ZelligePattern';
 import { ItemCard } from '../components/ui/ItemCard';
 import { PageLoader } from '../components/ui/PageLoader';
+import { MembershipStatusPill } from '../components/ui/SubscriptionStatusStrip';
+import { UserAvatar } from '../components/ui/UserAvatar';
 
 export function PublicProfilePage() {
   const { id } = useParams();
@@ -233,17 +235,15 @@ export function PublicProfilePage() {
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
           <div className="flex items-start sm:items-center gap-4">
-            {owner.avatar_url ? (
-              <img
-                src={owner.avatar_url}
-                alt={displayName}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl object-cover shrink-0 shadow-glow border border-white/15"
-              />
-            ) : (
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-loop-gradient text-white font-display font-extrabold text-2xl sm:text-3xl flex items-center justify-center shrink-0 shadow-glow">
-                {displayName[0].toUpperCase()}
-              </div>
-            )}
+            <UserAvatar
+              src={owner.avatar_url}
+              name={displayName}
+              sizeClass="w-16 h-16 sm:w-20 sm:h-20"
+              roundedClass="rounded-3xl"
+              textClass="font-extrabold text-2xl sm:text-3xl"
+              imgClassName="shadow-glow border border-white/15"
+              fallbackClassName="shadow-glow"
+            />
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white">
@@ -253,6 +253,9 @@ export function PublicProfilePage() {
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-0.5 text-xs font-semibold text-emerald-400">
                     <ShieldCheck className="w-3.5 h-3.5" /> {tr('Verified Owner', 'Propriétaire Vérifié', 'مالك موثق')}
                   </span>
+                )}
+                {user?.id === owner.id && (
+                  <MembershipStatusPill active={profile?.membership_tier === 'plus'} />
                 )}
                 <span className="rounded-full bg-slate-100 dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-mono uppercase text-slate-500 dark:text-slate-300">
                   {owner.role === 'business' ? 'LOOPA Business' : tr('Peer Owner', 'Particulier', 'عضو LOOPA')}

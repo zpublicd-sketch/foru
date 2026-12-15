@@ -106,15 +106,18 @@ export function HomePage() {
       {/* Ambient Hero Glows & Flowing Section Accents */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-36 left-1/2 -translate-x-1/2 w-[920px] h-[560px] rounded-full bg-gradient-to-b from-[#E84393]/20 via-[#F97316]/10 to-transparent blur-3xl -z-10"
+        className="pointer-events-none absolute -top-36 left-1/2 -translate-x-1/2 w-[960px] h-[580px] rounded-full -z-10"
+        style={{ background: 'radial-gradient(ellipse at center, rgba(232,67,147,0.22) 0%, rgba(249,115,22,0.11) 44%, transparent 72%)' }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-[34%] -left-32 w-[520px] h-[520px] rounded-full bg-gradient-to-tr from-[#E84393]/15 via-[#F97316]/10 to-transparent blur-3xl -z-10"
+        className="pointer-events-none absolute top-[34%] -left-32 w-[560px] h-[560px] rounded-full -z-10"
+        style={{ background: 'radial-gradient(circle, rgba(232,67,147,0.18) 0%, rgba(249,115,22,0.09) 44%, transparent 72%)' }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[12%] -right-32 w-[540px] h-[540px] rounded-full bg-gradient-to-tl from-emerald-500/15 via-sky-500/10 to-transparent blur-3xl -z-10"
+        className="pointer-events-none absolute bottom-[12%] -right-32 w-[580px] h-[580px] rounded-full -z-10"
+        style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.16) 0%, rgba(14,165,233,0.09) 44%, transparent 72%)' }}
       />
 
       {/* HERO SECTION */}
@@ -361,7 +364,8 @@ export function HomePage() {
       <section className="relative max-w-7xl mx-auto px-4 sm:px-6 py-6 lg:py-12">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-10 right-8 w-80 h-80 rounded-full bg-[#E84393]/[0.07] blur-3xl -z-10"
+          className="pointer-events-none absolute -top-10 right-8 w-80 h-80 rounded-full -z-10"
+          style={{ background: 'radial-gradient(circle, rgba(232,67,147,0.09) 0%, transparent 70%)' }}
         />
         <div className="mb-5 lg:mb-8">
           <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#E84393]">

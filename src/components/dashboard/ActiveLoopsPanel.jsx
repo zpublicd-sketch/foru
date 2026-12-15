@@ -10,12 +10,15 @@ import {
   Clock,
   Compass,
   KeyRound,
+  Lock,
+  MapPin,
   MessageSquare,
   Receipt,
   Search,
   Send,
   ShieldCheck,
   Star,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -24,8 +27,9 @@ import { useRealtimeChat } from '../../hooks/useRealtimeChat';
 import { supabase, uploadToBucket } from '../../lib/supabase';
 import { SpotlightCard } from '../ui/SpotlightCard';
 import { BeforeAfterSlider } from '../ui/BeforeAfterSlider';
+import { GroupInviteModal } from '../booking/GroupInviteModal';
 
-const ACTIVE_STATUSES = ['pending', 'confirmed', 'handover_verified', 'active', 'return_verified', 'disputed'];
+const ACTIVE_STATUSES = ['pending', 'pending_hold', 'confirmed', 'handover_verified', 'active', 'return_verified', 'disputed'];
 
 function formatCountdown(endDateStr, status, nowMs) {
   if (status === 'completed') return { label: 'Completed', tone: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30' };
@@ -84,6 +88,10 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
+  const [activeGroupId, setActiveGroupId] = useState(null);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [pickupInstruction, setPickupInstruction] = useState('');
+  const [loadingPickupNote, setLoadingPickupNote] = useState(false);
 
   useEffect(() => {
     if (deepLinkBookingId) setSelectedId(deepLinkBookingId);
@@ -118,6 +126,16 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
   useEffect(() => {
     setReviewSubmitted(false);
     setBookingOtps({ handover_otp: null, return_otp: null });
+    setActiveGroupId(null);
+    if (!supabase || !activeBooking?.id || !activeBooking?.is_group_rental) return;
+    supabase
+      .from('group_rentals')
+      .select('id')
+      .eq('booking_id', activeBooking.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.id) setActiveGroupId(data.id);
+      });
     if (!activeBooking?.id || !supabase) {
       setConditionLogs([]);
       return undefined;
@@ -164,6 +182,43 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
   }, [activeBooking?.id]);
 
   const beforePhoto = conditionLogs.find((c) => c.stage === 'before')?.photo_url || '';
+
+  // Fetch isolated private pickup instructions ONLY for confirmed/active self-pickup bookings
+  useEffect(() => {
+    let active = true;
+    const isConfirmedSelfPickup =
+      Boolean(supabase) &&
+      Boolean(activeBooking?.item_id) &&
+      ['confirmed', 'active'].includes(activeBooking?.status) &&
+      !activeBooking?.delivery_requested;
+
+    if (!isConfirmedSelfPickup) {
+      setPickupInstruction('');
+      setLoadingPickupNote(false);
+      return undefined;
+    }
+
+    setLoadingPickupNote(true);
+    supabase
+      .from('item_pickup_instructions')
+      .select('pickup_note')
+      .eq('item_id', activeBooking.item_id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active) return;
+        setPickupInstruction(data?.pickup_note || '');
+        setLoadingPickupNote(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setPickupInstruction('');
+        setLoadingPickupNote(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeBooking?.id, activeBooking?.item_id, activeBooking?.status, activeBooking?.delivery_requested]);
   const afterPhoto = conditionLogs.find((c) => c.stage === 'after')?.photo_url || '';
 
   const handleUploadCondition = async (stage, e) => {
@@ -395,25 +450,29 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
       )}
 
       {!activeBooking ? (
-        <SpotlightCard className="p-10 text-center space-y-3">
+        <SpotlightCard innerClassName="p-8 sm:p-10 text-center space-y-4">
           <p className="font-display font-bold text-xl text-slate-900 dark:text-white">
             {tr(
               `No ${roleFilter === 'all' ? 'active' : roleFilter === 'renter' ? 'renting' : 'lending'} loops right now`,
-              'Aucune location active pour le moment'
+              'Aucune location active pour le moment',
+              'لا توجد حجوزات نشطة حالياً'
             )}
           </p>
-          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
             {tr(
               'Book an item from the Marketplace or list idle gear to track live OTP handovers, condition logs, and escrow payouts here.',
-              'Réservez un article sur le Marketplace ou publiez du matériel pour suivre les codes OTP, états des lieux et paiements.'
+              'Réservez un article sur le Marketplace ou publiez du matériel pour suivre les codes OTP, états des lieux et paiements.',
+              'احجز معدات من السوق أو اعرض أغراضك هنا لتتبع رموز التسليم OTP وحالة المنتج والضمان المالي.'
             )}
           </p>
-          <Link
-            to="/marketplace"
-            className="inline-flex items-center gap-2 rounded-full bg-loop-gradient px-5 py-2.5 text-xs font-bold text-white shadow-glow"
-          >
-            <Compass className="w-4 h-4" /> {tr('Explore Marketplace', 'Explorer le Marché')}
-          </Link>
+          <div className="pt-1">
+            <Link
+              to="/marketplace"
+              className="inline-flex items-center gap-2 rounded-full bg-loop-gradient px-5 py-2.5 text-xs font-bold text-white shadow-glow"
+            >
+              <Compass className="w-4 h-4" /> {tr('Explore Marketplace', 'Explorer le Marché', 'استكشف السوق')}
+            </Link>
+          </div>
         </SpotlightCard>
       ) : (
         <>
@@ -443,6 +502,16 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
                 <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3.5 py-1 text-xs font-mono font-bold text-emerald-400 uppercase">
                   {(activeBooking.status || '').replace('_', ' ')}
                 </span>
+                {activeBooking.is_group_rental && activeGroupId && (
+                  <button
+                    type="button"
+                    onClick={() => setGroupModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 border border-sky-500/30 px-3.5 py-1 text-xs font-bold text-sky-400 hover:bg-sky-500/25"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    {tr('Manage Group Split', 'Gérer le Groupe', 'إدارة الحجز الجماعي')}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -478,6 +547,42 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
               })}
             </div>
           </SpotlightCard>
+
+          {/* Secure Pickup Instructions (Unlocked after confirmation for self-pickup bookings) */}
+          {['confirmed', 'active'].includes(activeBooking.status) &&
+            !activeBooking.delivery_requested &&
+            (loadingPickupNote || pickupInstruction) && (
+              <SpotlightCard
+                hoverLift={false}
+                innerClassName="p-4 sm:p-5 flex flex-wrap items-start justify-between gap-3 border-emerald-500/25"
+              >
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                    <MapPin className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display font-bold text-sm text-slate-900 dark:text-white">
+                        {tr('Pickup Instructions', 'Instructions de Retrait', 'تعليمات الاستلام')}
+                      </h3>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-emerald-400">
+                        <Lock className="w-3 h-3" />
+                        {tr('Unlocked After Confirmation', 'Débloqué après confirmation', 'مفتوحة بعد تأكيد الحجز')}
+                      </span>
+                    </div>
+                    {loadingPickupNote ? (
+                      <p className="text-xs text-slate-400">
+                        {tr('Unlocking secure handoff note...', 'Chargement des instructions...', 'جاري تحميل تعليمات الاستلام...')}
+                      </p>
+                    ) : (
+                      <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed break-words">
+                        {pickupInstruction}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </SpotlightCard>
+            )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left: Interactive Before/After Condition Slider + OTP Verification */}
@@ -738,6 +843,8 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
                                 <img
                                   src={m.content.slice(5)}
                                   alt="Chat attachment"
+                                  loading="lazy"
+                                  decoding="async"
                                   className="max-h-44 w-full object-cover"
                                 />
                               </a>
@@ -803,6 +910,12 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
           </div>
         </>
       )}
+      <GroupInviteModal
+        open={groupModalOpen && Boolean(activeGroupId)}
+        groupRentalId={activeGroupId}
+        onClose={() => setGroupModalOpen(false)}
+        onUpdated={refetch}
+      />
     </div>
   );
 }

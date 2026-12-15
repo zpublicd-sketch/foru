@@ -1,0 +1,2132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LOOPA — Product Launch Film (website-intro)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <style>
+      :root {
+        --backdrop: #050507;
+        --obsidian: #090b10;
+        --elevated: #11141d;
+        --glass: rgba(23, 26, 35, 0.78);
+        --ivory: #f6f4ee;
+        --rose: #e84393;
+        --amber: #f97316;
+        --eco: #10b981;
+        --eco-light: #34d399;
+        --gold: #f59e0b;
+        --loop-grad: linear-gradient(135deg, #e84393 0%, #f97316 100%);
+        --stage-w: 1920;
+        --stage-h: 1080;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--backdrop);
+        color: #f8fafc;
+        font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+      }
+
+      /* Outer Cinema Viewport */
+      .cinema-viewport {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 50%, #0b0d14 0%, #050507 80%);
+        overflow: hidden;
+      }
+
+      /* Scaled Cinema Frame */
+      .cinema-stage {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        transform-origin: center center;
+        background: var(--obsidian);
+        border-radius: 28px;
+        overflow: hidden;
+        box-shadow:
+          0 40px 120px rgba(0, 0, 0, 0.85),
+          0 0 0 1px rgba(255, 255, 255, 0.08),
+          inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        will-change: transform;
+      }
+
+      .cinema-stage.is-vertical {
+        width: 1080px;
+        height: 1920px;
+      }
+
+      /* Living Background Layers */
+      #bg-canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+        pointer-events: none;
+      }
+
+      .arch-grid {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        background-image:
+          radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+          linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+        background-size: 48px 48px, 192px 192px, 192px 192px;
+        mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000 35%, transparent 100%);
+        -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000 35%, transparent 100%);
+      }
+
+      /* Subtle Zellige Geometric Watermarks */
+      .zellige-corner {
+        position: absolute;
+        width: 420px;
+        height: 420px;
+        opacity: 0.045;
+        z-index: 2;
+        pointer-events: none;
+      }
+      .zellige-tr {
+        top: -90px;
+        right: -90px;
+      }
+      .zellige-bl {
+        bottom: -90px;
+        left: -90px;
+      }
+
+      /* Film Grain Overlay (SVG Noise) */
+      .grain-overlay {
+        position: absolute;
+        inset: -50%;
+        width: 200%;
+        height: 200%;
+        z-index: 90;
+        pointer-events: none;
+        opacity: 0.032;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+        animation: grainShift 0.35s steps(4) infinite;
+      }
+
+      @keyframes grainShift {
+        0% { transform: translate(0, 0); }
+        25% { transform: translate(-2%, 1.5%); }
+        50% { transform: translate(1.5%, -2%); }
+        75% { transform: translate(-1%, -1.5%); }
+        100% { transform: translate(2%, 1%); }
+      }
+
+      /* Vignette & Letterbox Polish */
+      .stage-vignette {
+        position: absolute;
+        inset: 0;
+        z-index: 85;
+        pointer-events: none;
+        background: radial-gradient(ellipse 92% 88% at 50% 50%, transparent 62%, rgba(5, 5, 7, 0.62) 100%);
+      }
+
+      /* Shared Scene Container */
+      .scene {
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 80px;
+        opacity: 0;
+        visibility: hidden;
+        will-change: transform, opacity;
+      }
+
+      .cinema-stage.is-vertical .scene {
+        padding: 96px 64px;
+      }
+
+      /* Typography Helpers */
+      .font-display {
+        font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
+      }
+      .font-mono {
+        font-family: 'JetBrains Mono', monospace;
+      }
+      .text-grad {
+        background: var(--loop-grad);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+
+      .mask-line {
+        overflow: hidden;
+        display: inline-block;
+        vertical-align: bottom;
+      }
+      .mask-inner {
+        display: inline-block;
+        will-change: transform, clip-path;
+      }
+
+      /* =====================================================================
+         SCENE 1: CINEMATIC LOGO & HOOK REVEAL (0s - 4.5s)
+         ===================================================================== */
+      .s1-flare {
+        position: absolute;
+        width: 900px;
+        height: 900px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(232, 67, 147, 0.36) 0%, rgba(249, 115, 22, 0.2) 38%, transparent 72%);
+        filter: blur(48px);
+        pointer-events: none;
+        will-change: transform, opacity;
+      }
+
+      .s1-logo-lockup {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 34px;
+        direction: ltr;
+        padding: 24px 44px;
+        border-radius: 999px;
+        overflow: hidden;
+        will-change: transform, filter, opacity;
+      }
+
+      .s1-shimmer {
+        position: absolute;
+        inset: -40% -60%;
+        background: linear-gradient(
+          115deg,
+          transparent 35%,
+          rgba(255, 255, 255, 0.45) 48%,
+          rgba(255, 255, 255, 0.8) 50%,
+          rgba(255, 255, 255, 0.35) 52%,
+          transparent 65%
+        );
+        transform: translateX(-120%) skewX(-18deg);
+        pointer-events: none;
+        mix-blend-mode: overlay;
+      }
+
+      .s1-wordmark {
+        font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
+        font-weight: 800;
+        font-size: 112px;
+        letter-spacing: -0.045em;
+        line-height: 0.95;
+        color: #ffffff;
+      }
+
+      .cinema-stage.is-vertical .s1-wordmark {
+        font-size: 86px;
+      }
+      .cinema-stage.is-vertical .s1-logo-svg {
+        width: 108px;
+        height: 108px;
+      }
+
+      .s1-hook-wrap {
+        margin-top: 38px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+      }
+
+      .s1-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 26px;
+        border-radius: 999px;
+        background: rgba(23, 26, 35, 0.8);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(20px);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 20px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #e2e8f0;
+      }
+
+      .s1-tagline {
+        font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
+        font-weight: 800;
+        font-size: 76px;
+        letter-spacing: -0.035em;
+        line-height: 1.05;
+        color: #f8fafc;
+      }
+      .cinema-stage.is-vertical .s1-tagline {
+        font-size: 62px;
+      }
+
+      .s1-sub {
+        font-size: 30px;
+        font-weight: 500;
+        color: #94a3b8;
+        letter-spacing: -0.01em;
+      }
+      .cinema-stage.is-vertical .s1-sub {
+        font-size: 28px;
+        max-width: 820px;
+      }
+
+      /* =====================================================================
+         SCENE 2: THE PROBLEM -> THE SHIFT (4.5s - 9.5s)
+         ===================================================================== */
+      .s2-beat {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 96px;
+        text-align: center;
+      }
+
+      .s2-kicker {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        margin-bottom: 28px;
+      }
+
+      .s2-headline {
+        font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
+        font-weight: 800;
+        font-size: 88px;
+        letter-spacing: -0.04em;
+        line-height: 1.04;
+        max-width: 1420px;
+      }
+
+      .cinema-stage.is-vertical .s2-headline {
+        font-size: 68px;
+        max-width: 920px;
+      }
+
+      .s2-sub {
+        margin-top: 28px;
+        font-size: 32px;
+        line-height: 1.4;
+        color: #cbd5e1;
+        max-width: 1080px;
+      }
+
+      .s2-wipe-bar {
+        position: absolute;
+        inset: 0;
+        background: var(--loop-grad);
+        z-index: 25;
+        transform-origin: left center;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .s2-stat-pills {
+        margin-top: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        flex-wrap: wrap;
+      }
+
+      .s2-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 28px;
+        border-radius: 999px;
+        background: rgba(23, 26, 35, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 22px;
+        font-weight: 600;
+        color: #f8fafc;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+      }
+
+      /* =====================================================================
+         SCENE 3: LIVE 3D UI SHOWCASE (9.5s - 20.5s)
+         ===================================================================== */
+      .scene-3 {
+        perspective: 2000px;
+      }
+
+      .s3-stage-wrap {
+        position: relative;
+        width: 1420px;
+        height: 820px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform-style: preserve-3d;
+      }
+
+      .cinema-stage.is-vertical .s3-stage-wrap {
+        width: 940px;
+        height: 1320px;
+      }
+
+      .s3-device {
+        position: relative;
+        width: 1320px;
+        height: 780px;
+        border-radius: 28px;
+        background: rgba(13, 16, 23, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow:
+          0 50px 120px rgba(0, 0, 0, 0.78),
+          0 0 80px rgba(232, 67, 147, 0.18),
+          inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        overflow: hidden;
+        transform-style: preserve-3d;
+        will-change: transform;
+      }
+
+      .cinema-stage.is-vertical .s3-device {
+        width: 900px;
+        height: 1180px;
+      }
+
+      /* Dynamic Glass Reflection Across Device */
+      .s3-reflection {
+        position: absolute;
+        inset: -30%;
+        background: linear-gradient(125deg, transparent 36%, rgba(255, 255, 255, 0.08) 49%, transparent 62%);
+        pointer-events: none;
+        z-index: 40;
+      }
+
+      /* Browser Chrome */
+      .ui-chrome {
+        height: 52px;
+        background: rgba(17, 20, 29, 0.98);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 22px;
+      }
+
+      .ui-dots {
+        display: flex;
+        gap: 9px;
+      }
+      .ui-dots span {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+      }
+
+      .ui-url-bar {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 22px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 13px;
+        color: #cbd5e1;
+      }
+
+      /* UI App Body */
+      .ui-body {
+        position: relative;
+        height: calc(100% - 52px);
+        overflow: hidden;
+        background:
+          radial-gradient(ellipse 70% 45% at 50% -10%, rgba(232, 67, 147, 0.18), transparent 70%),
+          #090b10;
+      }
+
+      .ui-navbar {
+        height: 68px;
+        padding: 0 34px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: rgba(9, 11, 16, 0.72);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        backdrop-filter: blur(18px);
+      }
+
+      .ui-nav-links {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #94a3b8;
+      }
+      .ui-nav-links .is-active {
+        color: #ffffff;
+      }
+
+      .ui-nav-cta {
+        padding: 9px 18px;
+        border-radius: 999px;
+        background: var(--loop-grad);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .ui-scroll-track {
+        padding: 32px 38px 60px;
+        will-change: transform;
+      }
+
+      /* Search Pill Inside Mockup */
+      .ui-hero-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 28px;
+        margin-bottom: 26px;
+      }
+
+      .cinema-stage.is-vertical .ui-hero-row {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .ui-hero-title {
+        font-family: 'Syne', sans-serif;
+        font-weight: 800;
+        font-size: 38px;
+        letter-spacing: -0.04em;
+        line-height: 1.05;
+      }
+
+      .ui-search-pill {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: rgba(23, 26, 35, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 999px;
+        padding: 6px 6px 6px 20px;
+        min-width: 560px;
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+      }
+
+      .cinema-stage.is-vertical .ui-search-pill {
+        min-width: 100%;
+      }
+
+      .ui-search-query {
+        flex: 1;
+        font-size: 15px;
+        color: #f8fafc;
+        font-weight: 500;
+      }
+
+      .ui-search-city {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        color: #cbd5e1;
+        padding: 0 14px;
+        border-left: 1px solid rgba(255, 255, 255, 0.12);
+      }
+
+      .ui-search-btn {
+        padding: 10px 22px;
+        border-radius: 999px;
+        background: var(--loop-grad);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        transition: transform 0.2s ease, filter 0.2s ease;
+      }
+      .ui-search-btn.is-clicked {
+        transform: scale(0.94);
+        filter: brightness(1.2);
+      }
+
+      /* Item Cards Grid Inside Mockup */
+      .ui-cards-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+      }
+      .cinema-stage.is-vertical .ui-cards-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .ui-item-card {
+        border-radius: 22px;
+        background: rgba(23, 26, 35, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 12px;
+        transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+      }
+
+      .ui-item-card.is-hovered {
+        border-color: rgba(232, 67, 147, 0.72);
+        box-shadow: 0 0 38px rgba(232, 67, 147, 0.28);
+        transform: translateY(-4px);
+      }
+
+      .ui-item-thumb {
+        position: relative;
+        height: 168px;
+        border-radius: 16px;
+        background: var(--ivory);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      .ui-thumb-badge {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(9, 11, 16, 0.86);
+        color: #34d399;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        font-weight: 700;
+        border: 1px solid rgba(16, 185, 129, 0.35);
+      }
+
+      .ui-thumb-score {
+        position: absolute;
+        bottom: 10px;
+        right: 10px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: rgba(9, 11, 16, 0.84);
+        color: #fff;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        font-weight: 600;
+      }
+
+      .ui-item-meta {
+        padding: 12px 6px 4px;
+      }
+      .ui-item-loc {
+        font-size: 12px;
+        color: #94a3b8;
+        display: flex;
+        justify-content: space-between;
+      }
+      .ui-item-name {
+        font-family: 'Syne', sans-serif;
+        font-weight: 700;
+        font-size: 17px;
+        color: #f8fafc;
+        margin-top: 4px;
+      }
+      .ui-item-foot {
+        margin-top: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .ui-item-price {
+        font-family: 'JetBrains Mono', monospace;
+        font-weight: 700;
+        font-size: 18px;
+        color: #fff;
+      }
+      .ui-item-pts {
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(245, 158, 11, 0.14);
+        color: #fbbf24;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      /* Handover OTP Strip Below Cards inside Scroll Track */
+      .ui-otp-banner {
+        margin-top: 24px;
+        border-radius: 22px;
+        padding: 22px 26px;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(23, 26, 35, 0.92));
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+      }
+
+      .ui-otp-digits {
+        display: flex;
+        gap: 10px;
+      }
+      .ui-otp-box {
+        width: 48px;
+        height: 54px;
+        border-radius: 12px;
+        background: #090b10;
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 24px;
+        font-weight: 800;
+        color: #34d399;
+      }
+
+      /* Glowing Custom Cursor */
+      .s3-cursor {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 60;
+        pointer-events: none;
+        will-change: transform;
+      }
+
+      .s3-cursor-ring {
+        position: absolute;
+        top: -14px;
+        left: -14px;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 2px solid #e84393;
+        opacity: 0;
+        transform: scale(0.4);
+      }
+
+      /* Floating Feature Callout Badges Around Device */
+      .s3-float-badge {
+        position: absolute;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 16px 24px;
+        border-radius: 20px;
+        background: rgba(17, 20, 29, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        backdrop-filter: blur(22px);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+        will-change: transform, opacity;
+      }
+
+      .s3-badge-1 {
+        top: 60px;
+        right: -54px;
+      }
+      .s3-badge-2 {
+        bottom: 120px;
+        left: -62px;
+      }
+      .s3-badge-3 {
+        bottom: -24px;
+        right: 90px;
+      }
+
+      .cinema-stage.is-vertical .s3-badge-1 {
+        top: -32px;
+        right: 20px;
+      }
+      .cinema-stage.is-vertical .s3-badge-2 {
+        bottom: -36px;
+        left: 20px;
+      }
+      .cinema-stage.is-vertical .s3-badge-3 {
+        bottom: 90px;
+        right: 20px;
+      }
+
+      .s3-badge-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* =====================================================================
+         SCENE 4: BENTO FEATURE RAPID-FIRE (20.5s - 25.5s)
+         ===================================================================== */
+      .s4-header {
+        text-align: center;
+        margin-bottom: 48px;
+      }
+      .s4-kicker {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 20px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: #f97316;
+        margin-bottom: 14px;
+      }
+      .s4-title {
+        font-family: 'Syne', sans-serif;
+        font-weight: 800;
+        font-size: 68px;
+        letter-spacing: -0.04em;
+      }
+
+      .s4-bento-grid {
+        width: 100%;
+        max-width: 1580px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 32px;
+      }
+      .cinema-stage.is-vertical .s4-bento-grid {
+        grid-template-columns: 1fr;
+        max-width: 900px;
+        gap: 28px;
+      }
+
+      .s4-card {
+        position: relative;
+        border-radius: 32px;
+        padding: 44px 40px;
+        background: rgba(23, 26, 35, 0.8);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(24px);
+        overflow: hidden;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 440px;
+      }
+      .cinema-stage.is-vertical .s4-card {
+        min-height: 330px;
+        padding: 36px;
+      }
+
+      .s4-card-glow {
+        position: absolute;
+        top: -80px;
+        right: -80px;
+        width: 260px;
+        height: 260px;
+        border-radius: 50%;
+        filter: blur(55px);
+        opacity: 0.35;
+        pointer-events: none;
+      }
+
+      .s4-card-pill {
+        display: inline-flex;
+        align-self: flex-start;
+        padding: 8px 18px;
+        border-radius: 999px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 16px;
+        font-weight: 600;
+      }
+
+      .s4-metric {
+        font-family: 'JetBrains Mono', monospace;
+        font-weight: 800;
+        font-size: 86px;
+        letter-spacing: -0.04em;
+        line-height: 1;
+        margin: 28px 0 12px;
+      }
+
+      .s4-card-title {
+        font-family: 'Syne', sans-serif;
+        font-weight: 700;
+        font-size: 32px;
+        line-height: 1.15;
+        color: #f8fafc;
+      }
+
+      .s4-card-desc {
+        margin-top: 14px;
+        font-size: 20px;
+        line-height: 1.5;
+        color: #94a3b8;
+      }
+
+      /* =====================================================================
+         SCENE 5: SIGNATURE OUTRO & SCANNABLE CTA (25.5s - 30s)
+         ===================================================================== */
+      .s5-layout {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 96px;
+        width: 100%;
+        max-width: 1520px;
+      }
+
+      .cinema-stage.is-vertical .s5-layout {
+        flex-direction: column;
+        gap: 56px;
+        text-align: center;
+      }
+
+      .s5-left {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .cinema-stage.is-vertical .s5-left {
+        align-items: center;
+      }
+
+      .s5-logo-lockup {
+        display: inline-flex;
+        align-items: center;
+        gap: 24px;
+        direction: ltr;
+      }
+
+      .s5-wordmark {
+        font-family: 'Syne', sans-serif;
+        font-weight: 800;
+        font-size: 88px;
+        letter-spacing: -0.04em;
+        color: #ffffff;
+        line-height: 1;
+      }
+
+      .s5-headline {
+        margin-top: 28px;
+        font-family: 'Syne', sans-serif;
+        font-weight: 800;
+        font-size: 72px;
+        letter-spacing: -0.04em;
+        line-height: 1.04;
+      }
+
+      .s5-sub {
+        margin-top: 20px;
+        font-size: 26px;
+        color: #cbd5e1;
+        line-height: 1.4;
+      }
+
+      .s5-cta-row {
+        margin-top: 40px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        flex-wrap: wrap;
+      }
+      .cinema-stage.is-vertical .s5-cta-row {
+        justify-content: center;
+      }
+
+      .s5-url-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        padding: 18px 36px;
+        border-radius: 999px;
+        background: var(--loop-grad);
+        color: #ffffff;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 26px;
+        font-weight: 700;
+        box-shadow: 0 18px 48px rgba(232, 67, 147, 0.42);
+      }
+
+      .s5-cities-pill {
+        padding: 18px 28px;
+        border-radius: 999px;
+        background: rgba(23, 26, 35, 0.84);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 18px;
+        color: #cbd5e1;
+      }
+
+      /* Scannable High-Contrast QR Card (100% Flat, Generous Quiet Zone) */
+      .s5-qr-glass {
+        position: relative;
+        padding: 28px;
+        border-radius: 40px;
+        background: rgba(23, 26, 35, 0.82);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        backdrop-filter: blur(24px);
+        box-shadow:
+          0 40px 100px rgba(0, 0, 0, 0.72),
+          0 0 70px rgba(232, 67, 147, 0.22);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .s5-qr-white-card {
+        position: relative;
+        background: #ffffff;
+        padding: 26px;
+        border-radius: 26px;
+        box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+      }
+
+      .s5-qr-img {
+        display: block;
+        width: 310px;
+        height: 310px;
+        object-fit: contain;
+        image-rendering: -webkit-optimize-contrast;
+      }
+
+      .s5-qr-caption {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 19px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #f8fafc;
+      }
+
+      .s5-live-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #10b981;
+        box-shadow: 0 0 14px #10b981;
+        animation: pulseDot 1.8s ease-in-out infinite;
+      }
+      @keyframes pulseDot {
+        0%, 100% { transform: scale(1); opacity: 0.8; }
+        50% { transform: scale(1.35); opacity: 1; }
+      }
+
+      /* =====================================================================
+         AUTO-HIDING FLOATING CINEMA CONTROLS
+         ===================================================================== */
+      .cinema-controls {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%) translateY(0);
+        z-index: 999;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        border-radius: 999px;
+        background: rgba(17, 20, 29, 0.84);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+        transition: opacity 0.35s ease, transform 0.35s ease;
+      }
+
+      .cinema-controls.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(-50%) translateY(14px);
+      }
+
+      .ctrl-btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f8fafc;
+        height: 36px;
+        min-width: 36px;
+        padding: 0 12px;
+        border-radius: 999px;
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: background 0.18s ease, border-color 0.18s ease;
+      }
+      .ctrl-btn:hover {
+        background: rgba(255, 255, 255, 0.14);
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+      .ctrl-btn.is-accent {
+        background: var(--loop-grad);
+        border: none;
+        color: #fff;
+      }
+
+      .ctrl-timeline-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .ctrl-progress {
+        position: relative;
+        width: 240px;
+        height: 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        cursor: pointer;
+        overflow: hidden;
+      }
+      @media (max-width: 720px) {
+        .ctrl-progress {
+          width: 120px;
+        }
+      }
+
+      .ctrl-progress-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: var(--loop-grad);
+        pointer-events: none;
+      }
+
+      .ctrl-time {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        color: #cbd5e1;
+        min-width: 82px;
+        text-align: center;
+      }
+
+      .ctrl-divider {
+        width: 1px;
+        height: 20px;
+        background: rgba(255, 255, 255, 0.14);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="cinema-viewport" id="viewport">
+      <section class="cinema-stage" id="stage" aria-label="LOOPA Product Launch Film">
+        <!-- Living 60fps Canvas & Architectural Grid -->
+        <canvas id="bg-canvas"></canvas>
+        <div class="arch-grid"></div>
+
+        <!-- Moroccan Zellige Subtle Corner Accents -->
+        <svg class="zellige-corner zellige-tr" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
+          <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
+          <polygon points="100,34 118,82 166,100 118,118 100,166 82,118 34,100 82,82" />
+          <circle cx="100" cy="100" r="56" stroke-dasharray="4 6" />
+          <circle cx="100" cy="100" r="88" stroke-dasharray="2 8" />
+        </svg>
+        <svg class="zellige-corner zellige-bl" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
+          <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
+          <polygon points="100,34 118,82 166,100 118,118 100,166 82,118 34,100 82,82" />
+          <circle cx="100" cy="100" r="56" stroke-dasharray="4 6" />
+        </svg>
+
+        <!-- ================================================================
+             SCENE 1 (0s - 4.5s): CINEMATIC LOGO & HOOK REVEAL
+             ================================================================ -->
+        <div class="scene scene-1" id="scene-1">
+          <div class="s1-flare" id="s1-flare"></div>
+
+          <div class="s1-logo-lockup" id="s1-logo-lockup">
+            <div class="s1-shimmer" id="s1-shimmer"></div>
+            <svg
+              class="s1-logo-svg"
+              width="132"
+              height="132"
+              viewBox="0 0 48 48"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <defs>
+                <linearGradient id="s1LoopGrad" x1="4" y1="6" x2="44" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#E84393" />
+                  <stop offset="100%" stop-color="#F97316" />
+                </linearGradient>
+              </defs>
+              <circle
+                id="s1-ring"
+                cx="24"
+                cy="24"
+                r="21"
+                stroke="url(#s1LoopGrad)"
+                stroke-width="2.5"
+                stroke-opacity="0.28"
+              />
+              <path
+                id="s1-arc-1"
+                d="M11.5 22.5C12.3 15.6 18.2 10.5 25.2 10.5C30.4 10.5 34.9 13.3 37.2 17.5"
+                stroke="url(#s1LoopGrad)"
+                stroke-width="3.5"
+                stroke-linecap="round"
+              />
+              <path
+                id="s1-tip-1"
+                d="M38.5 11.5L38 18.4L31.2 17.6"
+                stroke="url(#s1LoopGrad)"
+                stroke-width="3.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                id="s1-arc-2"
+                d="M36.5 25.5C35.7 32.4 29.8 37.5 22.8 37.5C17.6 37.5 13.1 34.7 10.8 30.5"
+                stroke="url(#s1LoopGrad)"
+                stroke-width="3.5"
+                stroke-linecap="round"
+              />
+              <path
+                id="s1-tip-2"
+                d="M9.5 36.5L10 29.6L16.8 30.4"
+                stroke="url(#s1LoopGrad)"
+                stroke-width="3.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle id="s1-core" cx="24" cy="24" r="3.2" fill="url(#s1LoopGrad)" />
+            </svg>
+            <span class="s1-wordmark" id="s1-wordmark">LOOPA</span>
+          </div>
+
+          <div class="s1-hook-wrap">
+            <div class="s1-badge" id="s1-badge">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4">
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              <span>Morocco · Smart Rental Platform</span>
+            </div>
+            <h1 class="s1-tagline">
+              <span class="mask-line"><span class="mask-inner s1-line">DON’T BUY IT.&nbsp;</span></span>
+              <span class="mask-line"><span class="mask-inner s1-line text-grad">LOOP IT.</span></span>
+            </h1>
+            <p class="s1-sub">
+              <span class="mask-line">
+                <span class="mask-inner s1-subline">Use what you need without buying it. Share More. Waste Less.</span>
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SCENE 2 (4.5s - 9.5s): THE PROBLEM -> THE SHIFT
+             ================================================================ -->
+        <div class="scene scene-2" id="scene-2">
+          <!-- Beat A: The Problem -->
+          <div class="s2-beat" id="s2-problem">
+            <div class="s2-kicker" style="color: #f472b6;">THE OLD WAY</div>
+            <h2 class="s2-headline">
+              <span class="mask-line"><span class="mask-inner s2-p-line">Buying gear you use</span></span><br />
+              <span class="mask-line"><span class="mask-inner s2-p-line">twice a year drains</span></span><br />
+              <span class="mask-line"><span class="mask-inner s2-p-line text-grad">thousands of MAD.</span></span>
+            </h2>
+            <p class="s2-sub">
+              <span class="mask-line"><span class="mask-inner s2-p-sub">Cameras, drills, camping kits &amp; audio sit idle in closets while prices keep rising.</span></span>
+            </p>
+          </div>
+
+          <!-- Kinetic Wipe Layer -->
+          <div class="s2-wipe-bar" id="s2-wipe"></div>
+
+          <!-- Beat B: The Shift -->
+          <div class="s2-beat" id="s2-shift" style="opacity: 0; visibility: hidden;">
+            <div class="s2-kicker" style="color: #34d399;">THE LOOPA SHIFT</div>
+            <h2 class="s2-headline">
+              <span class="mask-line"><span class="mask-inner s2-s-line">Access pro gear nearby.</span></span><br />
+              <span class="mask-line"><span class="mask-inner s2-s-line text-grad">Save up to 80% today.</span></span>
+            </h2>
+            <div class="s2-stat-pills" id="s2-pills">
+              <span class="s2-pill">Casablanca · Rabat · Marrakech</span>
+              <span class="s2-pill" style="border-color: rgba(16, 185, 129, 0.4); color: #34d399;">Escrow &amp; OTP Protected</span>
+              <span class="s2-pill" style="border-color: rgba(249, 115, 22, 0.4); color: #fb923c;">Owners Keep 85%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SCENE 3 (9.5s - 20.5s): LIVE 3D UI SHOWCASE
+             ================================================================ -->
+        <div class="scene scene-3" id="scene-3">
+          <div class="s3-stage-wrap">
+            <div class="s3-device" id="s3-device">
+              <div class="s3-reflection" id="s3-reflection"></div>
+
+              <!-- Browser Chrome -->
+              <div class="ui-chrome">
+                <div class="ui-dots">
+                  <span style="background: #ef4444;"></span>
+                  <span style="background: #f59e0b;"></span>
+                  <span style="background: #10b981;"></span>
+                </div>
+                <div class="ui-url-bar">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.5">
+                    <rect width="18" height="11" x="3" y="11" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  <span>https://loopa.ma/marketplace</span>
+                </div>
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #64748b;">MAD • EN / FR / AR</div>
+              </div>
+
+              <!-- App Interior -->
+              <div class="ui-body">
+                <nav class="ui-navbar">
+                  <div style="display: inline-flex; align-items: center; gap: 10px; direction: ltr;">
+                    <svg width="28" height="28" viewBox="0 0 48 48" fill="none">
+                      <defs>
+                        <linearGradient id="uiNavGrad" x1="4" y1="6" x2="44" y2="42" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" stop-color="#E84393" />
+                          <stop offset="100%" stop-color="#F97316" />
+                        </linearGradient>
+                      </defs>
+                      <circle cx="24" cy="24" r="21" stroke="url(#uiNavGrad)" stroke-width="2.5" stroke-opacity="0.24" />
+                      <path d="M11.5 22.5C12.3 15.6 18.2 10.5 25.2 10.5C30.4 10.5 34.9 13.3 37.2 17.5" stroke="url(#uiNavGrad)" stroke-width="3.5" stroke-linecap="round" />
+                      <path d="M38.5 11.5L38 18.4L31.2 17.6" stroke="url(#uiNavGrad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M36.5 25.5C35.7 32.4 29.8 37.5 22.8 37.5C17.6 37.5 13.1 34.7 10.8 30.5" stroke="url(#uiNavGrad)" stroke-width="3.5" stroke-linecap="round" />
+                      <path d="M9.5 36.5L10 29.6L16.8 30.4" stroke="url(#uiNavGrad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+                      <circle cx="24" cy="24" r="3.2" fill="url(#uiNavGrad)" />
+                    </svg>
+                    <span style="font-family: 'Syne', sans-serif; font-weight: 800; font-size: 18px; letter-spacing: -0.04em;">LOOPA</span>
+                  </div>
+                  <div class="ui-nav-links">
+                    <span>Home</span>
+                    <span class="is-active">Marketplace</span>
+                    <span>Packs</span>
+                    <span>Dashboard</span>
+                  </div>
+                  <div class="ui-nav-cta">+ List Item</div>
+                </nav>
+
+                <div class="ui-scroll-track" id="ui-scroll-track">
+                  <div class="ui-hero-row">
+                    <div>
+                      <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #f97316; letter-spacing: 0.14em; text-transform: uppercase;">
+                        Verified Gear Across Morocco
+                      </div>
+                      <h3 class="ui-hero-title">Smart <span class="text-grad">Marketplace</span></h3>
+                    </div>
+
+                    <div class="ui-search-pill">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#E84393" stroke-width="2.4">
+                        <circle cx="11" cy="11" r="8" />
+                        <path d="m21 21-4.3-4.3" />
+                      </svg>
+                      <span class="ui-search-query" id="ui-search-text">Sony A7 III Creator Kit</span>
+                      <span class="ui-search-city">Casablanca</span>
+                      <span class="ui-search-btn" id="ui-search-btn">Loop It</span>
+                    </div>
+                  </div>
+
+                  <!-- Faithful ItemCard Grid -->
+                  <div class="ui-cards-grid">
+                    <!-- Card 1: Sony A7 III -->
+                    <div class="ui-item-card" id="ui-card-1">
+                      <div class="ui-item-thumb">
+                        <span class="ui-thumb-badge">Escrow Protected</span>
+                        <span class="ui-thumb-score">Quality 98/100</span>
+                        <svg width="110" height="84" viewBox="0 0 120 90" fill="none">
+                          <rect x="16" y="24" width="88" height="54" rx="12" fill="#0F172A" />
+                          <path d="M40 24L47 13H73L80 24" fill="#1E293B" />
+                          <circle cx="60" cy="51" r="21" fill="#334155" stroke="#E84393" stroke-width="3" />
+                          <circle cx="60" cy="51" r="12" fill="#090B10" />
+                          <circle cx="65" cy="46" r="3.5" fill="#F97316" fill-opacity="0.8" />
+                          <rect x="86" y="31" width="10" height="6" rx="3" fill="#F97316" />
+                        </svg>
+                      </div>
+                      <div class="ui-item-meta">
+                        <div class="ui-item-loc"><span>Casablanca • Maarif</span><span style="color:#fbbf24;">★ 4.9</span></div>
+                        <div class="ui-item-name">Sony A7 III Creator Kit</div>
+                        <div class="ui-item-foot">
+                          <span class="ui-item-price">150 MAD<span style="font-size:12px;color:#94a3b8;font-weight:500;">/day</span></span>
+                          <span class="ui-item-pts">+120 PTS</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Card 2: Bosch 18V Drill -->
+                    <div class="ui-item-card" id="ui-card-2">
+                      <div class="ui-item-thumb">
+                        <span class="ui-thumb-badge">Instant Booking</span>
+                        <span class="ui-thumb-score">Quality 96/100</span>
+                        <svg width="110" height="84" viewBox="0 0 120 90" fill="none">
+                          <rect x="24" y="22" width="58" height="24" rx="8" fill="#0F172A" />
+                          <rect x="82" y="27" width="18" height="14" rx="3" fill="#64748B" />
+                          <rect x="100" y="31" width="10" height="6" rx="2" fill="#94A3B8" />
+                          <path d="M36 46L30 74H50L54 46Z" fill="#0F172A" />
+                          <rect x="26" y="70" width="28" height="10" rx="4" fill="#F97316" />
+                          <circle cx="52" cy="34" r="5" fill="#E84393" />
+                        </svg>
+                      </div>
+                      <div class="ui-item-meta">
+                        <div class="ui-item-loc"><span>Casablanca • Anfa</span><span style="color:#fbbf24;">★ 4.8</span></div>
+                        <div class="ui-item-name">Bosch 18V Hammer Drill</div>
+                        <div class="ui-item-foot">
+                          <span class="ui-item-price">65 MAD<span style="font-size:12px;color:#94a3b8;font-weight:500;">/day</span></span>
+                          <span class="ui-item-pts">+60 PTS</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Card 3: Atlas Tent -->
+                    <div class="ui-item-card" id="ui-card-3">
+                      <div class="ui-item-thumb">
+                        <span class="ui-thumb-badge">Escrow Protected</span>
+                        <span class="ui-thumb-score">Quality 97/100</span>
+                        <svg width="110" height="84" viewBox="0 0 120 90" fill="none">
+                          <path d="M16 74L60 18L104 74H16Z" fill="#10B981" fill-opacity="0.22" stroke="#0F172A" stroke-width="4" stroke-linejoin="round" />
+                          <path d="M60 18L46 74H74L60 18Z" fill="#0F172A" />
+                          <path d="M60 40L52 74H68L60 40Z" fill="#F97316" />
+                        </svg>
+                      </div>
+                      <div class="ui-item-meta">
+                        <div class="ui-item-loc"><span>Marrakech • Gueliz</span><span style="color:#fbbf24;">★ 5.0</span></div>
+                        <div class="ui-item-name">Atlas 4-Season Tent Kit</div>
+                        <div class="ui-item-foot">
+                          <span class="ui-item-price">110 MAD<span style="font-size:12px;color:#94a3b8;font-weight:500;">/day</span></span>
+                          <span class="ui-item-pts">+90 PTS</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Card 4: JBL PartyBox 310 -->
+                    <div class="ui-item-card" id="ui-card-4">
+                      <div class="ui-item-thumb">
+                        <span class="ui-thumb-badge">LOOPA Delivery</span>
+                        <span class="ui-thumb-score">Quality 99/100</span>
+                        <svg width="110" height="84" viewBox="0 0 120 90" fill="none">
+                          <rect x="40" y="12" width="40" height="66" rx="10" fill="#0F172A" />
+                          <circle cx="60" cy="34" r="11" stroke="#E84393" stroke-width="3" fill="#1E293B" />
+                          <circle cx="60" cy="60" r="12" stroke="#F97316" stroke-width="3" fill="#1E293B" />
+                        </svg>
+                      </div>
+                      <div class="ui-item-meta">
+                        <div class="ui-item-loc"><span>Rabat • Agdal</span><span style="color:#fbbf24;">★ 4.9</span></div>
+                        <div class="ui-item-name">JBL PartyBox 310 Audio</div>
+                        <div class="ui-item-foot">
+                          <span class="ui-item-price">180 MAD<span style="font-size:12px;color:#94a3b8;font-weight:500;">/day</span></span>
+                          <span class="ui-item-pts">+140 PTS</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Card 5: DJI Mini 4 Pro -->
+                    <div class="ui-item-card" id="ui-card-5">
+                      <div class="ui-item-thumb">
+                        <span class="ui-thumb-badge">Escrow Protected</span>
+                        <span class="ui-thumb-score">Quality 98/100</span>
+                        <svg width="110" height="84" viewBox="0 0 120 90" fill="none">
+                          <rect x="46" y="36" width="28" height="18" rx="6" fill="#0F172A" />
+                          <line x1="24" y1="24" x2="48" y2="40" stroke="#334155" stroke-width="4" stroke-linecap="round" />
+                          <line x1="96" y1="24" x2="72" y2="40" stroke="#334155" stroke-width="4" stroke-linecap="round" />
+                          <line x1="24" y1="66" x2="48" y2="50" stroke="#334155" stroke-width="4" stroke-linecap="round" />
+                          <line x1="96" y1="66" x2="72" y2="50" stroke="#334155" stroke-width="4" stroke-linecap="round" />
+                          <ellipse cx="24" cy="24" rx="14" ry="4" fill="#E84393" />
+                          <ellipse cx="96" cy="24" rx="14" ry="4" fill="#F97316" />
+                          <ellipse cx="24" cy="66" rx="14" ry="4" fill="#F97316" />
+                          <ellipse cx="96" cy="66" rx="14" ry="4" fill="#E84393" />
+                        </svg>
+                      </div>
+                      <div class="ui-item-meta">
+                        <div class="ui-item-loc"><span>Tangier • Malabata</span><span style="color:#fbbf24;">★ 5.0</span></div>
+                        <div class="ui-item-name">DJI Mini 4 Pro Combo</div>
+                        <div class="ui-item-foot">
+                          <span class="ui-item-price">210 MAD<span style="font-size:12px;color:#94a3b8;font-weight:500;">/day</span></span>
+                          <span class="ui-item-pts">+160 PTS</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Card 6: Creator Pack -->
+                    <div class="ui-item-card" id="ui-card-6">
+                      <div class="ui-item-thumb" style="background: linear-gradient(135deg, #F6F4EE, #FFE4F0);">
+                        <span class="ui-thumb-badge" style="color: #F97316; border-color: rgba(249,115,22,0.4);">Monthly Pack</span>
+                        <span class="ui-thumb-score">Save 80%</span>
+                        <svg width="96" height="72" viewBox="0 0 100 80" fill="none">
+                          <rect x="20" y="18" width="60" height="44" rx="12" fill="#0F172A" />
+                          <circle cx="50" cy="40" r="12" fill="url(#uiNavGrad)" />
+                          <path d="M44 40L48 44L57 35" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                      </div>
+                      <div class="ui-item-meta">
+                        <div class="ui-item-loc"><span>Subscription Pack</span><span style="color:#34d399;">Pause Anytime</span></div>
+                        <div class="ui-item-name">Weekend Creator Pack</div>
+                        <div class="ui-item-foot">
+                          <span class="ui-item-price">249 MAD<span style="font-size:12px;color:#94a3b8;font-weight:500;">/mo</span></span>
+                          <span class="ui-item-pts">8 Pts = 1 MAD</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Live OTP Handover Strip -->
+                  <div class="ui-otp-banner">
+                    <div>
+                      <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #34d399; text-transform: uppercase; letter-spacing: 0.14em;">
+                        Live Handover Verification
+                      </div>
+                      <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 22px; margin-top: 4px;">
+                        Before-Rental Photos Logged · Enter 4-Digit OTP
+                      </div>
+                    </div>
+                    <div class="ui-otp-digits">
+                      <div class="ui-otp-box">4</div>
+                      <div class="ui-otp-box">8</div>
+                      <div class="ui-otp-box">2</div>
+                      <div class="ui-otp-box">9</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Custom Animated Glowing Cursor -->
+              <div class="s3-cursor" id="s3-cursor">
+                <div class="s3-cursor-ring" id="s3-cursor-ring"></div>
+                <svg width="32" height="32" viewBox="0 0 28 28" fill="none" style="filter: drop-shadow(0 0 12px rgba(232,67,147,0.85));">
+                  <path d="M5 3L23 13.5L14 16L10.5 24.5L5 3Z" fill="#FFFFFF" stroke="#E84393" stroke-width="2" stroke-linejoin="round" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- 3 Staggered Glassmorphic Feature Badges Around Device -->
+            <div class="s3-float-badge s3-badge-1" id="s3-badge-1">
+              <div class="s3-badge-icon" style="background: rgba(16, 185, 129, 0.16); color: #34d399;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </div>
+              <div>
+                <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 19px;">Escrow &amp; 4-Digit OTP</div>
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #34d399;">CIN KYC Verified Owners</div>
+              </div>
+            </div>
+
+            <div class="s3-float-badge s3-badge-2" id="s3-badge-2">
+              <div class="s3-badge-icon" style="background: rgba(245, 158, 11, 0.16); color: #fbbf24;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v10" />
+                  <path d="M15 9.5a3 3 0 0 0-6 0c0 2 6 1.5 6 4a3 3 0 0 1-6 0" />
+                </svg>
+              </div>
+              <div>
+                <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 19px;">8 Points = 1 MAD</div>
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #fbbf24;">Earn Rewards Every Loop</div>
+              </div>
+            </div>
+
+            <div class="s3-float-badge s3-badge-3" id="s3-badge-3">
+              <div class="s3-badge-icon" style="background: rgba(232, 67, 147, 0.16); color: #f472b6;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+                  <path d="M15 18H9" />
+                  <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+                  <circle cx="17" cy="18" r="2" />
+                  <circle cx="7" cy="18" r="2" />
+                </svg>
+              </div>
+              <div>
+                <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 19px;">Door-to-Door Delivery</div>
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #f472b6;">Casablanca · Rabat · Marrakech</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SCENE 4 (20.5s - 25.5s): BENTO FEATURE RAPID-FIRE
+             ================================================================ -->
+        <div class="scene scene-4" id="scene-4">
+          <div class="s4-header">
+            <div class="s4-kicker">ENGINEERED LIKE FINTECH · BUILT FOR MOROCCO</div>
+            <h2 class="s4-title">
+              <span class="mask-line"><span class="mask-inner s4-title-inner">Three Pillars. One Circular Loop.</span></span>
+            </h2>
+          </div>
+
+          <div class="s4-bento-grid">
+            <!-- Bento 1 -->
+            <div class="s4-card" id="s4-card-1">
+              <div class="s4-card-glow" style="background: #e84393;"></div>
+              <div style="display:flex; align-items:center; justify-content:space-between;">
+                <span class="s4-card-pill" style="background: rgba(232,67,147,0.14); border: 1px solid rgba(232,67,147,0.3); color: #f472b6;">For Renters</span>
+                <svg class="s4-icon" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#E84393" stroke-width="2">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                  <circle cx="12" cy="13" r="3" />
+                </svg>
+              </div>
+              <div>
+                <div class="s4-metric text-grad"><span id="cnt-save">0</span>%</div>
+                <div class="s4-card-title">Save vs. Buying New</div>
+                <p class="s4-card-desc">Rent pro cameras, Bosch tools &amp; camping gear daily or via flexible monthly packs from 79 MAD/mo.</p>
+              </div>
+            </div>
+
+            <!-- Bento 2 -->
+            <div class="s4-card" id="s4-card-2">
+              <div class="s4-card-glow" style="background: #f97316;"></div>
+              <div style="display:flex; align-items:center; justify-content:space-between;">
+                <span class="s4-card-pill" style="background: rgba(249,115,22,0.14); border: 1px solid rgba(249,115,22,0.3); color: #fb923c;">For Owners &amp; Shops</span>
+                <svg class="s4-icon" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2">
+                  <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+                  <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+                </svg>
+              </div>
+              <div>
+                <div class="s4-metric" style="color: #fb923c;"><span id="cnt-keep">0</span>%</div>
+                <div class="s4-card-title">Payout Kept in MAD</div>
+                <p class="s4-card-desc">List idle items in 60s with Smart Pricing. Simple 15% commission &amp; real-time business analytics.</p>
+              </div>
+            </div>
+
+            <!-- Bento 3 -->
+            <div class="s4-card" id="s4-card-3">
+              <div class="s4-card-glow" style="background: #10b981;"></div>
+              <div style="display:flex; align-items:center; justify-content:space-between;">
+                <span class="s4-card-pill" style="background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.3); color: #34d399;">Trust &amp; Planet</span>
+                <svg class="s4-icon" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </div>
+              <div>
+                <div class="s4-metric" style="color: #34d399;"><span id="cnt-escrow">0</span>%</div>
+                <div class="s4-card-title">Escrow &amp; OTP Secured</div>
+                <p class="s4-card-desc">CIN-verified community, Before/After photo logs, and tracked avoided CO₂ on every loop.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SCENE 5 (25.5s - 30.0s): SIGNATURE OUTRO & SCANNABLE CTA
+             ================================================================ -->
+        <div class="scene scene-5" id="scene-5">
+          <div class="s5-layout">
+            <div class="s5-left" id="s5-left">
+              <div class="s5-logo-lockup">
+                <svg width="92" height="92" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="s5LoopGrad" x1="4" y1="6" x2="44" y2="42" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stop-color="#E84393" />
+                      <stop offset="100%" stop-color="#F97316" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="24" cy="24" r="21" stroke="url(#s5LoopGrad)" stroke-width="2.5" stroke-opacity="0.28" />
+                  <path d="M11.5 22.5C12.3 15.6 18.2 10.5 25.2 10.5C30.4 10.5 34.9 13.3 37.2 17.5" stroke="url(#s5LoopGrad)" stroke-width="3.5" stroke-linecap="round" />
+                  <path d="M38.5 11.5L38 18.4L31.2 17.6" stroke="url(#s5LoopGrad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M36.5 25.5C35.7 32.4 29.8 37.5 22.8 37.5C17.6 37.5 13.1 34.7 10.8 30.5" stroke="url(#s5LoopGrad)" stroke-width="3.5" stroke-linecap="round" />
+                  <path d="M9.5 36.5L10 29.6L16.8 30.4" stroke="url(#s5LoopGrad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+                  <circle cx="24" cy="24" r="3.2" fill="url(#s5LoopGrad)" />
+                </svg>
+                <span class="s5-wordmark">LOOPA</span>
+              </div>
+
+              <h2 class="s5-headline">
+                <span class="mask-line"><span class="mask-inner s5-h-line">Don’t Buy It.</span></span><br />
+                <span class="mask-line"><span class="mask-inner s5-h-line text-grad">Loop It.</span></span>
+              </h2>
+
+              <p class="s5-sub">Rent smarter or earn MAD from idle gear in 60 seconds.</p>
+
+              <div class="s5-cta-row">
+                <div class="s5-url-pill">
+                  <span>https://loopa.ma</span>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 12h14" />
+                    <path d="m12 5 7 7-7 7" />
+                  </svg>
+                </div>
+                <div class="s5-cities-pill">Casablanca · Rabat · Marrakech · Tangier</div>
+              </div>
+            </div>
+
+            <div class="s5-qr-glass" id="s5-qr-card">
+              <div class="s5-qr-white-card">
+                <img src="../public/qr-code.jpg" alt="Scan to visit LOOPA" class="s5-qr-img" />
+              </div>
+              <div class="s5-qr-caption">
+                <span class="s5-live-dot"></span>
+                <span>Explore Now · Scan to Visit</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtle Film Grain & Vignette -->
+        <div class="grain-overlay"></div>
+        <div class="stage-vignette"></div>
+      </section>
+    </main>
+
+    <!-- Auto-Hiding Cinema Control Pill -->
+    <div class="cinema-controls" id="controls" role="region" aria-label="Playback Controls">
+      <button class="ctrl-btn is-accent" id="btn-play" title="Play / Pause (Space)" aria-label="Play or Pause">
+        <span id="icon-play">❚❚</span>
+      </button>
+      <button class="ctrl-btn" id="btn-replay" title="Replay (R)" aria-label="Replay">↻</button>
+
+      <div class="ctrl-timeline-wrap">
+        <div class="ctrl-progress" id="progress-track" title="Seek timeline">
+          <div class="ctrl-progress-fill" id="progress-fill"></div>
+        </div>
+        <span class="ctrl-time" id="time-display">00.0s / 30.0s</span>
+      </div>
+
+      <div class="ctrl-divider"></div>
+
+      <button class="ctrl-btn" id="btn-aspect" title="Toggle 16:9 / 9:16 Aspect Ratio">16:9</button>
+      <button class="ctrl-btn" id="btn-full" title="Fullscreen (F)" aria-label="Fullscreen">⛶</button>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // ------------------------------------------------------------------
+        // 1. LIVING 60FPS CANVAS BACKGROUND (Aurora Blobs + Depth Particles)
+        // ------------------------------------------------------------------
+        const stage = document.getElementById('stage');
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let isVertical = false;
+
+        function syncCanvasDimensions() {
+          canvas.width = isVertical ? 1080 : 1920;
+          canvas.height = isVertical ? 1920 : 1080;
+        }
+        syncCanvasDimensions();
+
+        function fitStage() {
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const sw = isVertical ? 1080 : 1920;
+          const sh = isVertical ? 1920 : 1080;
+          const pad = 0.96;
+          const scale = Math.min((vw * pad) / sw, (vh * pad) / sh);
+          stage.style.transform = 'scale(' + scale.toFixed(5) + ')';
+        }
+        window.addEventListener('resize', fitStage);
+        fitStage();
+
+        const blobs = [
+          { rx: 0.24, ry: 0.28, r: 540, color: 'rgba(232, 67, 147, 0.20)', sx: 0.21, sy: 0.17, px: 0.0, py: 1.2 },
+          { rx: 0.76, ry: 0.68, r: 580, color: 'rgba(249, 115, 22, 0.16)', sx: 0.18, sy: 0.23, px: 2.1, py: 0.4 },
+          { rx: 0.52, ry: 0.85, r: 460, color: 'rgba(16, 185, 129, 0.13)', sx: 0.15, sy: 0.19, px: 4.0, py: 2.6 },
+        ];
+
+        const particles = Array.from({ length: 48 }, (_, i) => ({
+          x: Math.random(),
+          y: Math.random(),
+          r: 1.2 + (i % 5) * 0.9,
+          vx: (Math.random() - 0.5) * 0.00018,
+          vy: -0.00012 - Math.random() * 0.00024,
+          alpha: 0.15 + (i % 4) * 0.12,
+          tint: i % 3 === 0 ? '#E84393' : i % 3 === 1 ? '#F97316' : '#34D399',
+        }));
+
+        function renderCanvas(nowMs) {
+          const t = nowMs * 0.001;
+          const w = canvas.width;
+          const h = canvas.height;
+          ctx.clearRect(0, 0, w, h);
+
+          // Soft morphing aurora blobs
+          for (let i = 0; i < blobs.length; i++) {
+            const b = blobs[i];
+            const cx = (b.rx + Math.sin(t * b.sx + b.px) * 0.09) * w;
+            const cy = (b.ry + Math.cos(t * b.sy + b.py) * 0.09) * h;
+            const rad = b.r * (1 + Math.sin(t * 0.35 + i) * 0.08);
+            const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+            g.addColorStop(0, b.color);
+            g.addColorStop(1, 'rgba(9, 11, 16, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, w, h);
+          }
+
+          // Floating depth-of-field micro-particles
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.y < -0.02) p.y = 1.02;
+            if (p.x < -0.02) p.x = 1.02;
+            if (p.x > 1.02) p.x = -0.02;
+
+            ctx.save();
+            ctx.globalAlpha = p.alpha * (0.65 + 0.35 * Math.sin(t * 1.4 + i));
+            ctx.fillStyle = p.tint;
+            ctx.beginPath();
+            ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          requestAnimationFrame(renderCanvas);
+        }
+        requestAnimationFrame(renderCanvas);
+
+        // ------------------------------------------------------------------
+        // 2. GSAP 30-SECOND MASTER TIMELINE (5 SCENES)
+        // ------------------------------------------------------------------
+        const arc1 = document.getElementById('s1-arc-1');
+        const arc2 = document.getElementById('s1-arc-2');
+        const ring = document.getElementById('s1-ring');
+        [arc1, arc2, ring].forEach((el) => {
+          const len = el.getTotalLength();
+          el.style.strokeDasharray = len;
+          el.style.strokeDashoffset = len;
+        });
+
+        const cntSave = { val: 0 };
+        const cntKeep = { val: 0 };
+        const cntEscrow = { val: 0 };
+        const elSave = document.getElementById('cnt-save');
+        const elKeep = document.getElementById('cnt-keep');
+        const elEscrow = document.getElementById('cnt-escrow');
+
+        const progressFill = document.getElementById('progress-fill');
+        const timeDisplay = document.getElementById('time-display');
+        const btnPlay = document.getElementById('btn-play');
+        const iconPlay = document.getElementById('icon-play');
+
+        function updateTimeUI() {
+          const cur = master.time();
+          const dur = master.duration() || 30;
+          progressFill.style.width = ((cur / dur) * 100).toFixed(2) + '%';
+          timeDisplay.textContent = cur.toFixed(1).padStart(4, '0') + 's / 30.0s';
+        }
+
+        const master = gsap.timeline({
+          paused: false,
+          onUpdate: updateTimeUI,
+          onComplete: () => {
+            iconPlay.textContent = '▶';
+          },
+        });
+
+        // === SCENE 1 (0.0s - 4.5s): Cinematic Logo & Hook Reveal ===
+        master
+          .set('#scene-1', { autoAlpha: 1 }, 0)
+          .fromTo('#s1-flare', { scale: 0.15, opacity: 0 }, { scale: 1.25, opacity: 1, duration: 2.2, ease: 'expo.out' }, 0)
+          .fromTo(
+            '#s1-logo-lockup',
+            { scale: 0.78, filter: 'blur(18px)', opacity: 0 },
+            { scale: 1, filter: 'blur(0px)', opacity: 1, duration: 1.4, ease: 'expo.out' },
+            0.15
+          )
+          .to([ring, arc1, arc2], { strokeDashoffset: 0, duration: 1.35, stagger: 0.12, ease: 'power4.inOut' }, 0.25)
+          .fromTo(['#s1-tip-1', '#s1-tip-2', '#s1-core'], { scale: 0, opacity: 0, transformOrigin: 'center' }, { scale: 1, opacity: 1, duration: 0.65, stagger: 0.08, ease: 'back.out(1.6)' }, 0.9)
+          .fromTo('#s1-shimmer', { x: '-120%' }, { x: '160%', duration: 1.1, ease: 'power2.inOut' }, 1.15)
+          .fromTo('#s1-badge', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'expo.out' }, 1.4)
+          .fromTo(
+            '.s1-line',
+            { yPercent: 115, clipPath: 'inset(0 0 100% 0)' },
+            { yPercent: 0, clipPath: 'inset(0 0 0% 0)', duration: 0.95, stagger: 0.14, ease: 'expo.out' },
+            1.65
+          )
+          .fromTo(
+            '.s1-subline',
+            { yPercent: 110, clipPath: 'inset(0 0 100% 0)' },
+            { yPercent: 0, clipPath: 'inset(0 0 0% 0)', duration: 0.85, ease: 'expo.out' },
+            2.1
+          )
+          .to('#scene-1', { scale: 1.08, autoAlpha: 0, filter: 'blur(10px)', duration: 0.65, ease: 'power4.inOut' }, 4.0);
+
+        // === SCENE 2 (4.5s - 9.5s): The Problem -> The Shift ===
+        master
+          .set('#scene-2', { autoAlpha: 1 }, 4.45)
+          .fromTo(
+            '.s2-p-line',
+            { yPercent: 115, clipPath: 'inset(0 0 100% 0)' },
+            { yPercent: 0, clipPath: 'inset(0 0 0% 0)', duration: 0.85, stagger: 0.1, ease: 'expo.out' },
+            4.65
+          )
+          .fromTo(
+            '.s2-p-sub',
+            { yPercent: 100, clipPath: 'inset(0 0 100% 0)' },
+            { yPercent: 0, clipPath: 'inset(0 0 0% 0)', duration: 0.75, ease: 'expo.out' },
+            5.1
+          )
+          // Kinetic Wipe Transition
+          .fromTo('#s2-wipe', { scaleX: 0, opacity: 0.95, transformOrigin: 'left center' }, { scaleX: 1, duration: 0.42, ease: 'power4.inOut' }, 6.75)
+          .set('#s2-problem', { autoAlpha: 0 }, 7.17)
+          .set('#s2-shift', { autoAlpha: 1 }, 7.17)
+          .to('#s2-wipe', { scaleX: 0, transformOrigin: 'right center', duration: 0.45, ease: 'power4.inOut' }, 7.17)
+          // Shift Statement
+          .fromTo(
+            '.s2-s-line',
+            { yPercent: 115, clipPath: 'inset(0 0 100% 0)' },
+            { yPercent: 0, clipPath: 'inset(0 0 0% 0)', duration: 0.85, stagger: 0.12, ease: 'expo.out' },
+            7.28
+          )
+          .fromTo(
+            '.s2-pill',
+            { y: 24, opacity: 0, scale: 0.92 },
+            { y: 0, opacity: 1, scale: 1, duration: 0.65, stagger: 0.1, ease: 'back.out(1.4)' },
+            7.75
+          )
+          .to('#scene-2', { scale: 0.92, autoAlpha: 0, duration: 0.55, ease: 'power4.inOut' }, 9.05);
+
+        // === SCENE 3 (9.5s - 20.5s): Live 3D UI Showcase ===
+        master
+          .set('#scene-3', { autoAlpha: 1 }, 9.45)
+          .fromTo(
+            '#s3-device',
+            { y: 120, scale: 0.86, rotateX: 14, rotateY: -14, opacity: 0 },
+            { y: 0, scale: 1, rotateX: 5, rotateY: -7, opacity: 1, duration: 1.35, ease: 'expo.out' },
+            9.55
+          )
+          .fromTo('#s3-reflection', { xPercent: -45 }, { xPercent: 45, duration: 5.5, ease: 'sine.inOut' }, 9.8)
+          // Cursor Enters & Clicks Search Button
+          .fromTo('#s3-cursor', { x: 960, y: 580, opacity: 0 }, { x: 1165, y: 175, opacity: 1, duration: 1.1, ease: 'power3.out' }, 10.6)
+          .to('#s3-cursor', { scale: 0.84, duration: 0.12, yoyo: true, repeat: 1 }, 11.75)
+          .fromTo('#s3-cursor-ring', { scale: 0.3, opacity: 0.95 }, { scale: 1.7, opacity: 0, duration: 0.5, ease: 'power2.out' }, 11.75)
+          .to('#ui-search-btn', { scale: 0.93, duration: 0.12, yoyo: true, repeat: 1 }, 11.75)
+          // Pop Badge 1
+          .fromTo('#s3-badge-1', { x: 40, scale: 0.85, opacity: 0 }, { x: 0, scale: 1, opacity: 1, duration: 0.75, ease: 'back.out(1.4)' }, 11.9)
+          // Cursor Moves to Sony A7 III Card & Hovers
+          .to('#s3-cursor', { x: 280, y: 360, duration: 1.05, ease: 'power2.inOut' }, 12.4)
+          .to('#ui-card-1', { borderColor: 'rgba(232,67,147,0.78)', y: -6, boxShadow: '0 0 38px rgba(232,67,147,0.32)', duration: 0.35 }, 13.45)
+          .to('#s3-device', { rotateX: 3, rotateY: 6, duration: 2.6, ease: 'power2.inOut' }, 13.5)
+          // Pop Badge 2
+          .fromTo('#s3-badge-2', { x: -40, scale: 0.85, opacity: 0 }, { x: 0, scale: 1, opacity: 1, duration: 0.75, ease: 'back.out(1.4)' }, 14.0)
+          // Smooth Auto-Scroll Inside App & Hover Card 4 (JBL) + Reveal OTP Handover Strip
+          .to('#ui-scroll-track', { y: -230, duration: 2.8, ease: 'power2.inOut' }, 14.8)
+          .to('#ui-card-1', { borderColor: 'rgba(255,255,255,0.1)', y: 0, boxShadow: 'none', duration: 0.35 }, 15.0)
+          .to('#s3-cursor', { x: 320, y: 490, duration: 1.2, ease: 'power2.inOut' }, 15.6)
+          .to('#ui-card-4', { borderColor: 'rgba(16,185,129,0.72)', y: -6, boxShadow: '0 0 34px rgba(16,185,129,0.28)', duration: 0.35 }, 16.85)
+          // Pop Badge 3
+          .fromTo('#s3-badge-3', { y: 30, scale: 0.85, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.75, ease: 'back.out(1.4)' }, 16.9)
+          // Click Pulse on OTP Strip
+          .to('#s3-cursor', { x: 860, y: 635, duration: 0.9, ease: 'power2.inOut' }, 17.7)
+          .to('#s3-cursor', { scale: 0.84, duration: 0.12, yoyo: true, repeat: 1 }, 18.65)
+          .fromTo('#s3-cursor-ring', { scale: 0.3, opacity: 0.95 }, { scale: 1.7, opacity: 0, duration: 0.5, ease: 'power2.out' }, 18.65)
+          // Exit Scene 3
+          .to('#scene-3', { scale: 0.9, y: -40, autoAlpha: 0, duration: 0.65, ease: 'power4.inOut' }, 19.95);
+
+        // === SCENE 4 (20.5s - 25.5s): Bento Feature Rapid-Fire ===
+        master
+          .set('#scene-4', { autoAlpha: 1 }, 20.45)
+          .fromTo(
+            '.s4-title-inner',
+            { yPercent: 115, clipPath: 'inset(0 0 100% 0)' },
+            { yPercent: 0, clipPath: 'inset(0 0 0% 0)', duration: 0.8, ease: 'expo.out' },
+            20.55
+          )
+          .fromTo(
+            ['#s4-card-1', '#s4-card-2', '#s4-card-3'],
+            { y: 56, scale: 0.92, opacity: 0 },
+            { y: 0, scale: 1, opacity: 1, duration: 0.85, stagger: 0.16, ease: 'back.out(1.4)' },
+            20.8
+          )
+          .to(
+            cntSave,
+            {
+              val: 80,
+              duration: 1.35,
+              ease: 'expo.out',
+              onUpdate: () => {
+                elSave.textContent = Math.round(cntSave.val);
+              },
+            },
+            21.05
+          )
+          .to(
+            cntKeep,
+            {
+              val: 85,
+              duration: 1.35,
+              ease: 'expo.out',
+              onUpdate: () => {
+                elKeep.textContent = Math.round(cntKeep.val);
+              },
+            },
+            21.2
+          )
+          .to(
+            cntEscrow,
+            {
+              val: 100,
+              duration: 1.35,
+              ease: 'expo.out',
+              onUpdate: () => {
+                elEscrow.textContent = Math.round(cntEscrow.val);
+              },
+            },
+            21.35
+          )
+          .fromTo(
+            '.s4-icon',
+            { scale: 0.7, rotate: -14 },
+            { scale: 1, rotate: 0, duration: 0.9, stagger: 0.16, ease: 'back.out(1.7)' },
+            21.05
+          )
+          .to('#scene-4', { scale: 0.92, autoAlpha: 0, duration: 0.6, ease: 'power4.inOut' }, 25.0);
+
+        // === SCENE 5 (25.5s - 30.0s): Signature Outro & Scannable CTA ===
+        master
+          .set('#scene-5', { autoAlpha: 1 }, 25.45)
+          .fromTo('#s5-left', { x: -42, opacity: 0 }, { x: 0, opacity: 1, duration: 1.0, ease: 'expo.out' }, 25.6)
+          .fromTo(
+            '.s5-h-line',
+            { yPercent: 115, clipPath: 'inset(0 0 100% 0)' },
+            { yPercent: 0, clipPath: 'inset(0 0 0% 0)', duration: 0.9, stagger: 0.12, ease: 'expo.out' },
+            25.8
+          )
+          .fromTo(
+            '#s5-qr-card',
+            { scale: 0.84, y: 36, opacity: 0 },
+            { scale: 1, y: 0, opacity: 1, duration: 1.05, ease: 'back.out(1.4)' },
+            25.85
+          )
+          // Subtle final hold until exact 30.0s
+          .to('#scene-5', { duration: 0.1 }, 29.9);
+
+        // ------------------------------------------------------------------
+        // 3. AUTO-HIDING CONTROLS & KEYBOARD SHORTCUTS
+        // ------------------------------------------------------------------
+        const controls = document.getElementById('controls');
+        const btnReplay = document.getElementById('btn-replay');
+        const btnAspect = document.getElementById('btn-aspect');
+        const btnFull = document.getElementById('btn-full');
+        const progressTrack = document.getElementById('progress-track');
+
+        let hideTimer = null;
+        let forceHidden = false;
+
+        function showControls() {
+          if (forceHidden) return;
+          controls.classList.remove('is-hidden');
+          clearTimeout(hideTimer);
+          hideTimer = setTimeout(() => {
+            controls.classList.add('is-hidden');
+          }, 2000);
+        }
+
+        window.addEventListener('mousemove', showControls);
+        window.addEventListener('pointerdown', showControls);
+        showControls();
+
+        function togglePlay() {
+          if (master.progress() >= 0.999) {
+            master.restart();
+            iconPlay.textContent = '❚❚';
+            return;
+          }
+          if (master.paused()) {
+            master.play();
+            iconPlay.textContent = '❚❚';
+          } else {
+            master.pause();
+            iconPlay.textContent = '▶';
+          }
+        }
+
+        function replay() {
+          master.restart();
+          iconPlay.textContent = '❚❚';
+        }
+
+        function toggleAspect() {
+          isVertical = !isVertical;
+          stage.classList.toggle('is-vertical', isVertical);
+          btnAspect.textContent = isVertical ? '9:16' : '16:9';
+          syncCanvasDimensions();
+          fitStage();
+        }
+
+        function toggleFullscreen() {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          } else {
+            document.exitFullscreen().catch(() => {});
+          }
+        }
+
+        btnPlay.addEventListener('click', togglePlay);
+        btnReplay.addEventListener('click', replay);
+        btnAspect.addEventListener('click', toggleAspect);
+        btnFull.addEventListener('click', toggleFullscreen);
+
+        // Interactive Timeline Scrubbing
+        let isScrubbing = false;
+        function seekFromPointer(e) {
+          const rect = progressTrack.getBoundingClientRect();
+          const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+          master.progress(ratio);
+          updateTimeUI();
+        }
+        progressTrack.addEventListener('pointerdown', (e) => {
+          isScrubbing = true;
+          seekFromPointer(e);
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (isScrubbing) seekFromPointer(e);
+        });
+        window.addEventListener('pointerup', () => {
+          isScrubbing = false;
+        });
+
+        window.addEventListener('keydown', (e) => {
+          if (e.code === 'Space') {
+            e.preventDefault();
+            togglePlay();
+            showControls();
+          } else if (e.key === 'r' || e.key === 'R') {
+            replay();
+            showControls();
+          } else if (e.key === 'f' || e.key === 'F') {
+            toggleFullscreen();
+            showControls();
+          } else if (e.key === 'h' || e.key === 'H') {
+            forceHidden = !forceHidden;
+            if (forceHidden) {
+              clearTimeout(hideTimer);
+              controls.classList.add('is-hidden');
+            } else {
+              showControls();
+            }
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

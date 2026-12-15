@@ -4,16 +4,15 @@ import {
   AlertCircle,
   ArrowLeft,
   Bookmark,
-  Calendar as CalendarIcon,
   CheckCircle2,
   Copy,
   Flag,
   Plus,
+  Share2,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Star,
-  Truck,
   Users,
 } from 'lucide-react';
 import { fetchPublicProfilesMap, supabase } from '../lib/supabase';
@@ -24,12 +23,18 @@ import { useToast } from '../context/ToastContext';
 import { useRealtimeBookings } from '../hooks/useRealtimeBookings';
 import { SpotlightCard } from '../components/ui/SpotlightCard';
 import { PageLoader } from '../components/ui/PageLoader';
-import { ModernDatePicker } from '../components/ui/ModernDatePicker';
+import { UserAvatar } from '../components/ui/UserAvatar';
+import {
+  SmartCalendar,
+  differenceInCalendarDays,
+  formatIsoDate,
+  parseIsoDate,
+} from '../components/booking/SmartCalendar';
+import { DeliveryCalculator } from '../components/booking/DeliveryCalculator';
+import { GroupRentalPanel, computeExactGroupSplit } from '../components/booking/GroupRentalPanel';
 import {
   CATEGORIES,
-  DEFAULT_DELIVERY_FEE_MAD,
   calculateRentalBreakdown,
-  enumerateDateRange,
   generateBookingCode,
   generateOtp4,
   getItemStatusMeta,
@@ -82,15 +87,18 @@ export function ItemDetailPage() {
   const [reportReason, setReportReason] = useState('');
   const [reporting, setReporting] = useState(false);
 
-  // Smart Calendar & Booking State
-  const today = new Date().toISOString().slice(0, 10);
-  const [startDate, setStartDate] = useState(today);
-  const [endDate, setEndDate] = useState(today);
+  // Smart Calendar & Dynamic Delivery State
+  const [startDateObj, setStartDateObj] = useState(() => parseIsoDate(new Date().toISOString().slice(0, 10)));
+  const [endDateObj, setEndDateObj] = useState(() => parseIsoDate(new Date().toISOString().slice(0, 10)));
   const [deliveryRequested, setDeliveryRequested] = useState(false);
+  const [deliveryMultiplier, setDeliveryMultiplier] = useState(1);
+  const [renterCoords, setRenterCoords] = useState(null);
+  const [deliveryQuote, setDeliveryQuote] = useState(null);
 
   // Group Rental Split State
   const [isGroupRental, setIsGroupRental] = useState(false);
-  const [groupEmailsText, setGroupEmailsText] = useState('');
+  const [invitedEmails, setInvitedEmails] = useState([]);
+  const [createdGroupResult, setCreatedGroupResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -100,9 +108,12 @@ export function ItemDetailPage() {
         setLoading(false);
         return;
       }
+      // Privacy: explicitly omit seller exact latitude & longitude from client query
       const { data: itemRow } = await supabase
         .from('items')
-        .select('*')
+        .select(
+          'id, owner_id, title, description, category, condition, daily_price_mad, weekend_price_mad, retail_value_mad, deposit_mad, quality_score, city, city_id, neighborhood, neighborhood_id, photos, delivery_available, allows_delivery, allows_pickup, min_notice_hours, min_rental_days, delivery_fee_mad, instant_booking, last_minute_discount_pct, blocked_dates, resell_enabled, resell_price_mad, is_featured, status, admin_review_note, created_at, updated_at'
+        )
         .eq('id', id)
         .maybeSingle();
 
@@ -177,45 +188,67 @@ export function ItemDetailPage() {
     };
   }, [id]);
 
-  // Real-time locked dates from active bookings + owner's blocked_dates
-  const lockedDatesSet = useMemo(() => {
-    const set = new Set(Array.isArray(item?.blocked_dates) ? item.blocked_dates : []);
-    itemBookings
-      .filter((b) => !['cancelled', 'completed'].includes(b.status))
-      .forEach((b) => {
-        enumerateDateRange(b.start_date, b.end_date).forEach((d) => set.add(d));
-      });
-    return set;
-  }, [item?.blocked_dates, itemBookings]);
+  useEffect(() => {
+    const defaultTitle = "LOOPA — Don't Buy It. Loop It. | Smart Rental Platform in Morocco";
+    if (item?.title) {
+      const price = Math.round(Number(item.daily_price_mad || 0));
+      document.title = `${item.title} — ${price} MAD/day | LOOPA`;
+    } else {
+      document.title = defaultTitle;
+    }
+    return () => {
+      document.title = defaultTitle;
+    };
+  }, [item?.title, item?.daily_price_mad]);
 
-  const selectedDates = useMemo(() => enumerateDateRange(startDate, endDate), [startDate, endDate]);
-  const hasDateConflict = selectedDates.some((d) => lockedDatesSet.has(d));
+  const startDate = formatIsoDate(startDateObj);
+  const endDate = formatIsoDate(endDateObj);
+  const hasValidDates = Boolean(startDateObj && endDateObj);
+  const rentalDays = hasValidDates ? Math.max(1, differenceInCalendarDays(endDateObj, startDateObj) + 1) : 0;
+
+  const hasFreeMembership = Boolean(profile?.membership_tier && profile.membership_tier !== 'none');
+  const effectiveDeliveryFeeMad = useMemo(() => {
+    if (!deliveryRequested || hasFreeMembership) return 0;
+    if (!deliveryQuote || deliveryQuote.max_exceeded) return 0;
+    return Number(deliveryQuote.delivery_fee || 0);
+  }, [deliveryRequested, hasFreeMembership, deliveryQuote]);
+
+  const deliveryBlockError =
+    deliveryRequested &&
+    !hasFreeMembership &&
+    (!renterCoords || !deliveryQuote || deliveryQuote.max_exceeded);
 
   const breakdown = useMemo(() => {
     return calculateRentalBreakdown({
       dailyPriceMad: item?.daily_price_mad || 0,
-      daysCount: Math.max(1, selectedDates.length),
+      daysCount: Math.max(1, rentalDays),
       lastMinuteDiscountPct: item?.last_minute_discount_pct || 0,
       deliveryRequested,
-      deliveryFeeMad: item?.delivery_fee_mad ?? DEFAULT_DELIVERY_FEE_MAD,
+      deliveryFeeMad: effectiveDeliveryFeeMad,
       depositMad: item?.deposit_mad || 0,
       membershipTier: profile?.membership_tier || 'none',
     });
-  }, [item, selectedDates.length, deliveryRequested, profile?.membership_tier]);
+  }, [item, rentalDays, deliveryRequested, effectiveDeliveryFeeMad, profile?.membership_tier]);
 
-  const groupMembersList = useMemo(() => {
+  const rentalPoolMad = hasValidDates
+    ? Math.round(((Number(breakdown.afterDiscount) || 0) + (Number(breakdown.deliveryFeeMad) || 0)) * 100) / 100
+    : 0;
+
+  const splitPreview = useMemo(() => {
     if (!isGroupRental) return [];
-    const extras = groupEmailsText
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const totalPeople = 1 + extras.length;
-    const perPersonMad = Math.round((breakdown.totalPaidMad / totalPeople) * 100) / 100;
-    return [
-      { label: profile?.full_name || tr('You (Lead)', 'Vous (Chef)', 'أنت (المنظم)'), share_mad: perPersonMad, paid: true },
-      ...extras.map((email) => ({ label: email, share_mad: perPersonMad, paid: false })),
-    ];
-  }, [isGroupRental, groupEmailsText, breakdown.totalPaidMad, profile?.full_name, tr]);
+    return computeExactGroupSplit(
+      invitedEmails,
+      profile?.full_name || tr('You', 'Vous', 'أنت'),
+      profile?.email || user?.email || '',
+      rentalPoolMad,
+      breakdown.depositMad,
+      tr
+    );
+  }, [isGroupRental, invitedEmails, profile?.full_name, profile?.email, user?.email, rentalPoolMad, breakdown.depositMad, tr]);
+
+  const organizerDueMad = isGroupRental && splitPreview.length > 0 ? splitPreview[0].totalShare : breakdown.totalPaidMad;
+  const isOrganizerKycVerified =
+    ['approved', 'verified'].includes(profile?.kyc_status) || Boolean(profile?.verified_owner);
 
   const handleConfirmBooking = async () => {
     if (!user) {
@@ -231,26 +264,53 @@ export function ItemDetailPage() {
       });
       return;
     }
-    if (hasDateConflict || selectedDates.length === 0) {
+    if (!hasValidDates) {
       addToast({
-        title: tr('Dates unavailable', 'Dates indisponibles', 'التواريخ غير متاحة'),
-        description: tr(
-          'Selected dates overlap with a booked or blocked date.',
-          'Les dates choisies chevauchent une période réservée ou bloquée.',
-          'التواريخ المختارة تتعارض مع فترة محجوزة أو محظورة.'
-        ),
+        title: tr('Select rental dates', 'Sélectionnez des dates', 'اختر تواريخ الكراء'),
+        description: tr('Please pick available start and end dates on the Smart Calendar.', 'Choisissez des dates disponibles sur le calendrier.', 'يرجى اختيار تواريخ متاحة من التقويم.'),
         type: 'error',
       });
       return;
     }
+    if (deliveryBlockError) {
+      addToast({
+        title: tr('Delivery location required', 'Adresse de livraison requise', 'موقع التوصيل مطلوب'),
+        description: deliveryQuote?.max_exceeded
+          ? tr('Outside 50 km local delivery zone — choose self-pickup.', 'Hors zone 50 km — choisissez le retrait.', 'خارج نطاق 50 كم — اختر الاستلام المباشر.')
+          : tr('Select your delivery neighborhood or GPS location first.', 'Sélectionnez votre adresse ou position GPS d’abord.', 'حدد موقع التوصيل أو الحي أولاً.'),
+        type: 'error',
+      });
+      return;
+    }
+
+    if (isGroupRental) {
+      if (invitedEmails.length === 0) {
+        addToast({
+          title: tr('Add at least 1 friend', 'Ajoutez au moins 1 ami', 'أضف صديقاً واحداً على الأقل'),
+          description: tr('Add teammate emails to split the rental cost.', 'Ajoutez des e-mails pour partager le coût.', 'أضف بريداً إلكترونياً لتقسيم التكلفة.'),
+          type: 'error',
+        });
+        return;
+      }
+      if (breakdown.depositMad >= 1000 && !isOrganizerKycVerified) {
+        addToast({
+          title: tr('CIN Verification Required', 'Vérification CIN requise', 'توثيق الهوية مطلوب'),
+          description: tr('Escrow ≥ 1,000 MAD requires CIN verification (/verify).', 'Caution ≥ 1 000 MAD requiert la vérification CIN.', 'الضمان ≥ 1000 درهم يتطلب توثيق البطاقة الوطنية.'),
+          type: 'error',
+        });
+        return;
+      }
+    }
+
+    const requiredBalance = isGroupRental ? organizerDueMad : breakdown.totalPaidMad;
     const walletSolde = Number(profile?.wallet_balance_mad || 0);
-    if (walletSolde < breakdown.totalPaidMad) {
+    if (walletSolde < requiredBalance) {
       addToast({
         title: tr('Insufficient Wallet Solde', 'Solde du portefeuille insuffisant', 'رصيد المحفظة غير كافٍ'),
         description: tr(
-          `Need ${(breakdown.totalPaidMad - walletSolde).toFixed(2)} MAD more. Use Quick Recharge below.`,
-          `Il manque ${(breakdown.totalPaidMad - walletSolde).toFixed(2)} MAD. Utilisez la recharge rapide ci-dessous.`,
-          `تحتاج إلى ${(breakdown.totalPaidMad - walletSolde).toFixed(2)} درهم إضافية. استخدم الشحن السريع أدناه.`
+          `Need ${(requiredBalance - walletSolde).toFixed(2)} MAD more. Use Quick Recharge below.`,
+          `Il manque ${(requiredBalance - walletSolde).toFixed(2)} MAD. Utilisez la recharge rapide ci-dessous.`,
+          `تحتاج إلى ${(requiredBalance - walletSolde).toFixed(2)} درهم إضافية. استخدم الشحن السريع أدناه.`
         ),
         type: 'error',
       });
@@ -258,6 +318,59 @@ export function ItemDetailPage() {
     }
 
     setSubmitting(true);
+
+    if (isGroupRental) {
+      const { data: grpRes, error: grpErr } = await supabase.rpc('create_group_booking', {
+        p_item_id: item.id,
+        p_start_date: startDate,
+        p_end_date: endDate,
+        p_delivery_requested: deliveryRequested,
+        p_renter_lat: renterCoords?.lat ?? null,
+        p_renter_lng: renterCoords?.lng ?? null,
+        p_delivery_multiplier: deliveryMultiplier,
+        p_invited_emails: invitedEmails,
+      });
+
+      if (grpErr || !grpRes?.ok) {
+        setSubmitting(false);
+        addToast({
+          title: tr('Group booking failed', 'Échec réservation de groupe', 'فشل الحجز الجماعي'),
+          description: grpErr?.message || grpRes?.error || tr('Could not create group booking.', 'Impossible de créer la réservation.', 'تعذر إنشاء الحجز الجماعي.'),
+          type: 'error',
+        });
+        return;
+      }
+
+      // Dispatch branded invite emails via Edge Function (neutral response, zero email enumeration)
+      await supabase.functions
+        .invoke('send-group-invite-email', {
+          body: {
+            booking_code: grpRes.booking_code,
+            item_title: item.title,
+            start_date: startDate,
+            end_date: endDate,
+            organizer_name: profile?.full_name || user.email || 'A friend',
+            app_origin: window.location.origin,
+            invites: grpRes.invites || [],
+          },
+        })
+        .catch(() => {});
+
+      await refreshProfile();
+      setSubmitting(false);
+      setCreatedGroupResult(grpRes);
+      addToast({
+        title: tr('Invitations have been sent.', 'Les invitations ont été envoyées.', 'تم إرسال الدعوات بنجاح.'),
+        description: tr(
+          `Hold active (${grpRes.booking_code}). Calendar locked for 24h while friends pay.`,
+          `Option active (${grpRes.booking_code}). Calendrier réservé 24h.`,
+          `تم حجز الموعد مؤقتاً (${grpRes.booking_code}) لمدة 24 ساعة.`
+        ),
+        type: 'success',
+      });
+      return;
+    }
+
     const bookingCode = generateBookingCode();
     const handoverOtp = generateOtp4();
     const returnOtp = generateOtp4();
@@ -278,8 +391,11 @@ export function ItemDetailPage() {
       p_booking_code: bookingCode,
       p_handover_otp: handoverOtp,
       p_return_otp: returnOtp,
-      p_is_group_rental: isGroupRental,
-      p_group_members: groupMembersList,
+      p_is_group_rental: false,
+      p_group_members: [],
+      p_renter_lat: renterCoords?.lat ?? null,
+      p_renter_lng: renterCoords?.lng ?? null,
+      p_delivery_multiplier: deliveryMultiplier,
     });
 
     const createdId = rpcRes?.booking_id;
@@ -302,7 +418,7 @@ export function ItemDetailPage() {
     await refreshProfile();
     setSubmitting(false);
     addToast({
-      title: tr(`Booking ${bookingCode} Confirmed!`, `Réservation ${bookingCode} confirmée !`, `تم تأكيد الحجز ${bookingCode}!`),
+      title: tr(`Booking ${rpcRes.booking_code || bookingCode} Confirmed!`, `Réservation ${rpcRes.booking_code || bookingCode} confirmée !`, `تم تأكيد الحجز ${rpcRes.booking_code || bookingCode}!`),
       description: tr(
         `Handover OTP: ${serverHandoverOtp} • Escrow secured.`,
         `Code OTP de remise : ${serverHandoverOtp} • Séquestre sécurisé.`,
@@ -380,6 +496,18 @@ export function ItemDetailPage() {
       return;
     }
     if (!supabase || !item || submittingReview) return;
+    if (!newReviewComment.trim()) {
+      addToast({
+        title: tr('Review comment required', 'Commentaire requis', 'يرجى كتابة تعليقك أولاً'),
+        description: tr(
+          'Please write a short comment before posting your review.',
+          'Veuillez écrire un court commentaire avant de publier votre avis.',
+          'أضف تعليقاً قصيراً حول تجربتك قبل نشر التقييم.'
+        ),
+        type: 'info',
+      });
+      return;
+    }
     if (user.id === item.owner_id) {
       addToast({ title: tr('Owners cannot review their own items', 'Vous ne pouvez pas évaluer votre propre annonce', 'لا يمكنك تقييم إعلانك الخاص'), type: 'error' });
       return;
@@ -477,12 +605,43 @@ export function ItemDetailPage() {
       ? item.photos
       : ['https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=1000&q=80'];
 
-  // Next 14 days quick visual availability strip
-  const upcoming14Days = Array.from({ length: 14 }, (_, idx) => {
-    const d = new Date();
-    d.setDate(d.getDate() + idx);
-    return d.toISOString().slice(0, 10);
-  });
+  const handleShareItem = async () => {
+    if (!item?.id) return;
+    const price = Math.round(Number(item.daily_price_mad || 0));
+    const canonicalUrl = `https://loopa-loop-it.vercel.app/items/${item.id}`;
+    const shareText = tr(
+      `Check out "${item.title}" (${price} MAD/day) on LOOPA:`,
+      `Découvrez "${item.title}" (${price} MAD/jour) sur LOOPA :`,
+      `اكتشف "${item.title}" (${price} درهم/يوم) على LOOPA:`
+    );
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `${item.title} — ${price} MAD/day | LOOPA`,
+          text: shareText,
+          url: canonicalUrl,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      await navigator.clipboard?.writeText(`${shareText} ${canonicalUrl}`);
+      addToast({
+        title: tr('Share link copied!', 'Lien de partage copié !', 'تم نسخ رابط المشاركة!'),
+        description: canonicalUrl,
+        type: 'success',
+      });
+    } catch {
+      addToast({
+        title: tr('Unable to copy link', 'Impossible de copier le lien', 'تعذر نسخ الرابط'),
+        type: 'error',
+      });
+    }
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
@@ -491,6 +650,14 @@ export function ItemDetailPage() {
           <ArrowLeft className="w-4 h-4 rtl-flip" /> {tr('Back to Marketplace', 'Retour au Marché', 'العودة إلى السوق')}
         </Link>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleShareItem}
+            className="inline-flex items-center gap-1.5 rounded-full glass-pill px-3.5 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[#E84393] transition-colors"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            {tr('Share', 'Partager', 'مشاركة')}
+          </button>
           <button
             type="button"
             onClick={() => toggleFavorite(item.id)}
@@ -546,10 +713,10 @@ export function ItemDetailPage() {
         <div className="lg:col-span-7 space-y-5">
           <SpotlightCard className="p-3">
             <div className="rounded-2xl overflow-hidden bg-[#F6F4EE] aspect-[16/10]">
-              <img src={photos[activePhoto]} alt={item.title} className="w-full h-full object-cover" />
+              <img src={photos[activePhoto]} alt={item.title} decoding="async" className="w-full h-full object-cover" />
             </div>
             {photos.length > 1 && (
-              <div className="mt-3 flex gap-2 overflow-x-auto">
+              <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar">
                 {photos.map((src, idx) => (
                   <button
                     key={src}
@@ -559,7 +726,7 @@ export function ItemDetailPage() {
                       activePhoto === idx ? 'border-[#E84393]' : 'border-transparent opacity-70'
                     }`}
                   >
-                    <img src={src} alt={`${item.title} ${idx + 1}`} className="w-full h-full object-cover" />
+                    <img src={src} alt={`${item.title} ${idx + 1}`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>
@@ -611,17 +778,14 @@ export function ItemDetailPage() {
           <SpotlightCard innerClassName="p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Link to={`/owners/${item.owner_id}`} className="flex items-center gap-3 group">
-                {item.owner?.avatar_url ? (
-                  <img
-                    src={item.owner.avatar_url}
-                    alt={item.owner?.full_name || tr('Owner', 'Propriétaire', 'المالك')}
-                    className="w-12 h-12 rounded-2xl object-cover shrink-0 border border-white/15"
-                  />
-                ) : (
-                  <div className="w-12 h-12 rounded-2xl bg-loop-gradient text-white font-display font-bold text-lg flex items-center justify-center shrink-0">
-                    {(item.owner?.full_name || 'O')[0].toUpperCase()}
-                  </div>
-                )}
+                <UserAvatar
+                  src={item.owner?.avatar_url}
+                  name={item.owner?.full_name || 'O'}
+                  alt={item.owner?.full_name || tr('Owner', 'Propriétaire', 'المالك')}
+                  sizeClass="w-12 h-12"
+                  roundedClass="rounded-2xl"
+                  textClass="font-bold text-lg"
+                />
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-display font-bold text-base text-slate-900 dark:text-white group-hover:text-[#E84393] transition-colors">
@@ -711,7 +875,7 @@ export function ItemDetailPage() {
                       value={reportReason}
                       onChange={(e) => setReportReason(e.target.value)}
                       placeholder={tr('Optional extra details for Admin moderation...', 'Détails supplémentaires (optionnel)...', 'تفاصيل إضافية للإدارة (اختياري)...')}
-                      className="w-full rounded-xl bg-slate-100 dark:bg-[#090B10] border border-slate-200 dark:border-white/10 px-3 py-2 text-xs"
+                      className="loopa-input"
                     />
                     <button
                       type="submit"
@@ -742,7 +906,7 @@ export function ItemDetailPage() {
             </div>
 
             {user?.id !== item.owner_id && (
-              <form onSubmit={handleSubmitItemReview} className="rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 p-4 space-y-3 text-xs">
+              <form noValidate onSubmit={handleSubmitItemReview} className="rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 p-4 space-y-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-slate-900 dark:text-white">
                     {tr('Leave a Rating & Review', 'Laisser une Note & un Avis', 'أضف تقييمك وتعليقك')}
@@ -762,11 +926,10 @@ export function ItemDetailPage() {
                 </div>
                 <textarea
                   rows={2}
-                  required
                   value={newReviewComment}
                   onChange={(e) => setNewReviewComment(e.target.value)}
                   placeholder={tr('Share your experience with this gear or ask a question...', 'Partagez votre expérience avec cet équipement...', 'شارك تجربتك مع هذا المنتج أو اترك تعليقاً...')}
-                  className="w-full rounded-xl bg-white dark:bg-[#090B10] border border-slate-200 dark:border-white/10 px-3 py-2 text-xs"
+                  className="loopa-input"
                 />
                 <button
                   type="submit"
@@ -848,167 +1011,46 @@ export function ItemDetailPage() {
                   )}
                 </div>
 
-                {/* Real-time Smart Calendar Strip */}
-                <div>
-                  <div className="flex items-center justify-between gap-2 text-xs mb-2">
-                    <span className="font-semibold flex items-center gap-1.5">
-                      <CalendarIcon className="w-3.5 h-3.5 text-[#F97316]" />{' '}
-                      {tr('LOOPA Smart Calendar (Live Sync)', 'Calendrier Intelligent (Sync Direct)', 'تقويم LOOPA الذكي (تحديث مباشر)')}
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-400">
-                      {tr('Red = Booked/Blocked', 'Rouge = Réservé/Bloqué', 'الأحمر = محجوز / غير متاح')}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-7 gap-1.5 mb-3">
-                    {upcoming14Days.map((d) => {
-                      const locked = lockedDatesSet.has(d);
-                      const inRange = d >= startDate && d <= endDate;
-                      return (
-                        <button
-                          key={d}
-                          type="button"
-                          disabled={locked}
-                          onClick={() => {
-                            if (d < startDate) setStartDate(d);
-                            else setEndDate(d);
-                          }}
-                          className={`rounded-lg py-1.5 text-[11px] font-mono border transition-colors ${
-                            locked
-                              ? 'bg-rose-500/20 border-rose-500/30 text-rose-400 line-through cursor-not-allowed'
-                              : inRange
-                                ? 'bg-loop-gradient text-white border-transparent font-bold'
-                                : 'bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/10 hover:border-[#E84393]'
-                          }`}
-                        >
-                          {d.slice(8)}
-                        </button>
-                      );
-                    })}
-                  </div>
+                {/* Real-time Smart Calendar Engine */}
+                <SmartCalendar
+                  itemId={item.id}
+                  ownerBlockedDates={Array.isArray(item.blocked_dates) ? item.blocked_dates : []}
+                  startDate={startDateObj}
+                  endDate={endDateObj}
+                  onChangeRange={(s, e) => {
+                    setStartDateObj(s);
+                    setEndDateObj(e);
+                  }}
+                />
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold mb-1">
-                        {tr('Start Date', 'Date de début', 'تاريخ البداية')}
-                      </label>
-                      <ModernDatePicker
-                        min={today}
-                        value={startDate}
-                        allowClear={false}
-                        ariaLabel={tr('Start Date', 'Date de début', 'تاريخ البداية')}
-                        onChange={(e) => {
-                          setStartDate(e.target.value);
-                          if (e.target.value > endDate) setEndDate(e.target.value);
-                        }}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold mb-1">
-                        {tr('End Date', 'Date de fin', 'تاريخ النهاية')}
-                      </label>
-                      <ModernDatePicker
-                        min={startDate}
-                        value={endDate}
-                        allowClear={false}
-                        ariaLabel={tr('End Date', 'Date de fin', 'تاريخ النهاية')}
-                        onChange={(e) => setEndDate(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  {hasDateConflict && (
-                    <p className="mt-2 text-xs text-rose-400 font-semibold">
-                      {tr(
-                        'Selected range includes booked/blocked dates. Pick available dates.',
-                        'La période inclut des dates déjà réservées ou bloquées.',
-                        'الفترة المختارة تتضمن أياماً محجوزة أو غير متاحة. اختر تواريخ أخرى.'
-                      )}
-                    </p>
-                  )}
-                </div>
-
-                {/* Delivery & Group Split Toggles */}
+                {/* Dynamic Distance Delivery & Group Split Controls */}
                 <div className="space-y-2.5">
-                  {item.delivery_available && (
-                    <label className="flex items-center justify-between rounded-2xl p-3 bg-slate-100/80 dark:bg-white/5 cursor-pointer text-xs">
-                      <span className="flex items-center gap-2 font-semibold">
-                        <Truck className="w-4 h-4 text-[#F97316]" />{' '}
-                        {tr('LOOPA Door-to-Door Delivery', 'Livraison Porte-à-Porte LOOPA', 'توصيل LOOPA من الباب إلى الباب')}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-slate-400">
-                          {profile?.membership_tier && profile.membership_tier !== 'none'
-                            ? tr('FREE', 'GRATUIT', 'مجاني')
-                            : (
-                              <>
-                                <span dir="ltr">+{item.delivery_fee_mad}</span> {currencyUnit}
-                              </>
-                            )}
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={deliveryRequested}
-                          onChange={(e) => setDeliveryRequested(e.target.checked)}
-                          className="accent-[#E84393]"
-                        />
-                      </div>
-                    </label>
-                  )}
+                  <DeliveryCalculator
+                    itemId={item.id}
+                    itemCity={item.city}
+                    deliveryAvailable={item.allows_delivery !== false && item.delivery_available !== false}
+                    deliveryRequested={deliveryRequested}
+                    onToggleDelivery={setDeliveryRequested}
+                    hasFreeMembership={hasFreeMembership}
+                    multiplier={deliveryMultiplier}
+                    onChangeMultiplier={setDeliveryMultiplier}
+                    renterCoords={renterCoords}
+                    onChangeCoords={setRenterCoords}
+                    quote={deliveryQuote}
+                    onChangeQuote={setDeliveryQuote}
+                  />
 
-                  <label className="flex items-center justify-between rounded-2xl p-3 bg-slate-100/80 dark:bg-white/5 cursor-pointer text-xs">
-                    <span className="flex items-center gap-2 font-semibold">
-                      <Users className="w-4 h-4 text-sky-400" />{' '}
-                      {tr('LOOPA Group Rental (Split Cost)', 'Location de Groupe (Partager le coût)', 'كراء جماعي (تقسيم التكلفة)')}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={isGroupRental}
-                      onChange={(e) => setIsGroupRental(e.target.checked)}
-                      className="accent-[#E84393]"
-                    />
-                  </label>
-
-                  {isGroupRental && (
-                    <div className="rounded-2xl border border-sky-500/30 bg-sky-500/5 p-3 space-y-2">
-                      <label className="block text-[11px] font-semibold text-sky-400">
-                        {tr(
-                          'Add friends/teammates (comma-separated emails)',
-                          'Ajouter des amis/coéquipiers (e-mails séparés par virgule)',
-                          'أضف الأصدقاء أو أعضاء الفريق (بريد إلكتروني مفصول بفاصلة)'
-                        )}
-                      </label>
-                      <input
-                        type="text"
-                        value={groupEmailsText}
-                        onChange={(e) => setGroupEmailsText(e.target.value)}
-                        placeholder="amina@ensa.ma, karim@casa.ma"
-                        dir="ltr"
-                        className="w-full rounded-xl bg-white dark:bg-[#090B10] border border-slate-200 dark:border-white/10 px-3 py-2 text-xs"
-                      />
-                      <div className="space-y-1">
-                        {groupMembersList.map((m) => (
-                          <div key={m.label} className="flex justify-between text-[11px]">
-                            <span className="truncate">{m.label}</span>
-                            <span className="font-mono font-bold">
-                              {m.share_mad} {currencyUnit} ({m.paid ? tr('Paid', 'Payé', 'مدفوع') : tr('Invited', 'Invité', 'مدعو')})
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(window.location.href);
-                          addToast({
-                            title: tr('Group split invite link copied!', 'Lien d’invitation copié !', 'تم نسخ رابط الدعوة المشترك!'),
-                            type: 'success',
-                          });
-                        }}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-400 hover:underline"
-                      >
-                        <Copy className="w-3 h-3" /> {tr('Copy shareable invite link', 'Copier le lien d’invitation', 'نسخ رابط الدعوة للمشاركة')}
-                      </button>
-                    </div>
-                  )}
+                  <GroupRentalPanel
+                    isGroupRental={isGroupRental}
+                    onToggleGroupRental={setIsGroupRental}
+                    invitedEmails={invitedEmails}
+                    onChangeInvitedEmails={setInvitedEmails}
+                    organizerEmail={profile?.email || user?.email || ''}
+                    organizerName={profile?.full_name || ''}
+                    rentalPoolMad={rentalPoolMad}
+                    escrowDepositMad={breakdown.depositMad}
+                    isOrganizerKycVerified={isOrganizerKycVerified}
+                  />
                 </div>
 
                 {/* Transparent Price Breakdown */}
@@ -1016,14 +1058,14 @@ export function ItemDetailPage() {
                   <div className="flex justify-between">
                     <span>
                       {tr(
-                        `Rental (${breakdown.daysCount} day${breakdown.daysCount > 1 ? 's' : ''})`,
-                        `Location (${breakdown.daysCount} jour${breakdown.daysCount > 1 ? 's' : ''})`,
-                        `مدة الكراء (${breakdown.daysCount} ${breakdown.daysCount === 1 ? 'يوم' : 'أيام'})`
+                        `Rental (${hasValidDates ? breakdown.daysCount : 0} day${breakdown.daysCount > 1 ? 's' : ''})`,
+                        `Location (${hasValidDates ? breakdown.daysCount : 0} jour${breakdown.daysCount > 1 ? 's' : ''})`,
+                        `مدة الكراء (${hasValidDates ? breakdown.daysCount : 0} يوم)`
                       )}
                     </span>
-                    <span className="font-mono">{breakdown.baseAmountMad} {currencyUnit}</span>
+                    <span className="font-mono">{hasValidDates ? breakdown.baseAmountMad : 0} {currencyUnit}</span>
                   </div>
-                  {breakdown.discountMad > 0 && (
+                  {hasValidDates && breakdown.discountMad > 0 && (
                     <div className="flex justify-between text-[#E84393]">
                       <span>{tr('Last-Minute Discount', 'Réduction Dernière Minute', 'خصم اللحظة الأخيرة')}</span>
                       <span className="font-mono">
@@ -1031,15 +1073,25 @@ export function ItemDetailPage() {
                       </span>
                     </div>
                   )}
-                  {breakdown.deliveryFeeMad > 0 && (
-                    <div className="flex justify-between">
-                      <span>{tr('LOOPA Delivery', 'Livraison LOOPA', 'توصيل LOOPA')}</span>
-                      <span className="font-mono">{breakdown.deliveryFeeMad} {currencyUnit}</span>
+                  {deliveryRequested && (
+                    <div className="flex justify-between gap-2">
+                      <span className="truncate">
+                        {deliveryQuote && !deliveryQuote.max_exceeded
+                          ? tr(
+                              `LOOPA Delivery (${deliveryQuote.distance_km.toFixed(1)} km × ${deliveryQuote.rate_per_km} MAD/km)`,
+                              `Livraison LOOPA (${deliveryQuote.distance_km.toFixed(1)} km × ${deliveryQuote.rate_per_km} MAD/km)`,
+                              `توصيل LOOPA (${deliveryQuote.distance_km.toFixed(1)} كم × ${deliveryQuote.rate_per_km} درهم)`
+                            )
+                          : tr('LOOPA Delivery', 'Livraison LOOPA', 'توصيل LOOPA')}
+                      </span>
+                      <span className="font-mono shrink-0">
+                        {hasFreeMembership ? tr('FREE', 'GRATUIT', 'مجاني') : `${breakdown.deliveryFeeMad} ${currencyUnit}`}
+                      </span>
                     </div>
                   )}
                   <div className="flex justify-between text-slate-400">
                     <span>{tr('Included 15% Platform Commission', 'Commission plateforme 15% incluse', 'عمولة المنصة 15% مشمولة')}</span>
-                    <span className="font-mono">{breakdown.platformCommissionMad} {currencyUnit}</span>
+                    <span className="font-mono">{hasValidDates ? breakdown.platformCommissionMad : 0} {currencyUnit}</span>
                   </div>
                   <div className="flex justify-between text-emerald-400">
                     <span>{tr('Refundable Escrow Deposit', 'Caution séquestre remboursable', 'مبلغ الضمان المسترد')}</span>
@@ -1047,27 +1099,71 @@ export function ItemDetailPage() {
                   </div>
                   <div className="pt-2 border-t border-slate-200 dark:border-white/10 flex justify-between font-bold text-sm">
                     <span>{tr('Total Due (incl. Escrow)', 'Total à payer (caution incl.)', 'المجموع المستحق (شامل الضمان)')}</span>
-                    <span className="font-mono">{breakdown.totalPaidMad} {currencyUnit}</span>
+                    <span className="font-mono">{hasValidDates ? breakdown.totalPaidMad : 0} {currencyUnit}</span>
                   </div>
+                  {isGroupRental && (
+                    <div className="flex justify-between font-bold text-xs text-sky-400">
+                      <span>{tr('Your Organizer Share Due Now', 'Votre Part Organisateur à Payer', 'حصتك الآن كمنظم')}</span>
+                      <span className="font-mono">{organizerDueMad.toFixed(2)} {currencyUnit}</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-[11px] text-amber-400 font-mono">
                     <span className="flex items-center gap-1">
                       <Sparkles className="w-3 h-3" /> {tr('LOOPA Points Earned', 'Points LOOPA gagnés', 'نقاط LOOPA المكتسبة')}
                     </span>
                     <span>
-                      <span dir="ltr">+{breakdown.pointsEarned}</span> {tr('PTS', 'PTS', 'نقطة')}
+                      <span dir="ltr">+{hasValidDates ? breakdown.pointsEarned : 0}</span> {tr('PTS', 'PTS', 'نقطة')}
                     </span>
                   </div>
                 </div>
 
-                {user && Number(profile?.wallet_balance_mad || 0) < breakdown.totalPaidMad && (
+                {createdGroupResult && (
+                  <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-emerald-400 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4" />
+                        {tr('Invitations have been sent.', 'Les invitations ont été envoyées.', 'تم إرسال الدعوات.')}
+                      </span>
+                      <span className="font-mono text-[11px] text-slate-300">{createdGroupResult.booking_code}</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {(createdGroupResult.invites || []).map((inv) => {
+                        const inviteLink = `${window.location.origin}/group-invite/${inv.token}`;
+                        return (
+                          <div key={inv.email} className="flex items-center justify-between gap-2 rounded-xl bg-black/25 px-3 py-1.5">
+                            <span className="truncate font-mono text-[11px] text-slate-200">{inv.email}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(inviteLink);
+                                addToast({ title: tr('Secure invite link copied!', 'Lien sécurisé copié !', 'تم نسخ رابط الدعوة الآمن!'), type: 'success' });
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-400 hover:underline shrink-0"
+                            >
+                              <Copy className="w-3 h-3" /> {tr('Copy Link', 'Copier', 'نسخ')}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <Link
+                      to={`/dashboard?tab=active-loops&booking=${createdGroupResult.booking_id}`}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 hover:underline"
+                    >
+                      {tr('Track Group Progress in Dashboard →', 'Suivre dans le Tableau de bord →', 'متابعة الحجز الجماعي ←')}
+                    </Link>
+                  </div>
+                )}
+
+                {user && Number(profile?.wallet_balance_mad || 0) < (isGroupRental ? organizerDueMad : breakdown.totalPaidMad) && (
                   <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs space-y-2">
                     <p className="text-rose-400 flex items-center gap-1.5">
                       <AlertCircle className="w-4 h-4 shrink-0" />
                       <span>
                         {tr(
-                          `Wallet Solde (${Number(profile?.wallet_balance_mad || 0).toFixed(2)} MAD) is below total due (${breakdown.totalPaidMad} MAD).`,
-                          `Votre solde (${Number(profile?.wallet_balance_mad || 0).toFixed(2)} MAD) est inférieur au total (${breakdown.totalPaidMad} MAD).`,
-                          `رصيد محفظتك (${Number(profile?.wallet_balance_mad || 0).toFixed(2)} درهم) أقل من المجموع المطلوب (${breakdown.totalPaidMad} درهم).`
+                          `Wallet Solde (${Number(profile?.wallet_balance_mad || 0).toFixed(2)} MAD) is below amount due (${(isGroupRental ? organizerDueMad : breakdown.totalPaidMad).toFixed(2)} MAD).`,
+                          `Votre solde (${Number(profile?.wallet_balance_mad || 0).toFixed(2)} MAD) est inférieur au montant requis (${(isGroupRental ? organizerDueMad : breakdown.totalPaidMad).toFixed(2)} MAD).`,
+                          `رصيد محفظتك (${Number(profile?.wallet_balance_mad || 0).toFixed(2)} درهم) أقل من المطلوب.`
                         )}
                       </span>
                     </p>
@@ -1076,9 +1172,10 @@ export function ItemDetailPage() {
                       disabled={recharging}
                       onClick={async () => {
                         setRecharging(true);
+                        const targetAmt = isGroupRental ? organizerDueMad : breakdown.totalPaidMad;
                         const needed = Math.max(
                           20,
-                          Math.ceil(breakdown.totalPaidMad - Number(profile?.wallet_balance_mad || 0))
+                          Math.ceil(targetAmt - Number(profile?.wallet_balance_mad || 0))
                         );
                         const res = await topUpWallet({
                           userId: user.id,
@@ -1107,9 +1204,9 @@ export function ItemDetailPage() {
                       {recharging
                         ? tr('Adding...', 'Ajout...', 'جاري الشحن...')
                         : tr(
-                            `Quick Recharge +${Math.max(20, Math.ceil(breakdown.totalPaidMad - Number(profile?.wallet_balance_mad || 0)))} MAD`,
-                            `Recharge Rapide +${Math.max(20, Math.ceil(breakdown.totalPaidMad - Number(profile?.wallet_balance_mad || 0)))} MAD`,
-                            `شحن سريع +${Math.max(20, Math.ceil(breakdown.totalPaidMad - Number(profile?.wallet_balance_mad || 0)))} درهم`
+                            `Quick Recharge +${Math.max(20, Math.ceil((isGroupRental ? organizerDueMad : breakdown.totalPaidMad) - Number(profile?.wallet_balance_mad || 0)))} MAD`,
+                            `Recharge Rapide +${Math.max(20, Math.ceil((isGroupRental ? organizerDueMad : breakdown.totalPaidMad) - Number(profile?.wallet_balance_mad || 0)))} MAD`,
+                            `شحن سريع +${Math.max(20, Math.ceil((isGroupRental ? organizerDueMad : breakdown.totalPaidMad) - Number(profile?.wallet_balance_mad || 0)))} درهم`
                           )}
                     </button>
                   </div>
@@ -1117,16 +1214,23 @@ export function ItemDetailPage() {
 
                 <button
                   type="button"
-                  disabled={submitting || hasDateConflict}
+                  disabled={
+                    submitting ||
+                    !hasValidDates ||
+                    deliveryBlockError ||
+                    (isGroupRental && (invitedEmails.length === 0 || (breakdown.depositMad >= 1000 && !isOrganizerKycVerified)))
+                  }
                   onClick={handleConfirmBooking}
-                  className="w-full rounded-xl bg-loop-gradient py-3.5 text-sm font-bold text-white shadow-glow hover:opacity-95 disabled:opacity-50 transition-opacity flex items-center justify-center gap-2"
+                  className="w-full rounded-xl bg-loop-gradient py-3.5 text-sm font-bold text-white shadow-glow hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity flex items-center justify-center gap-2"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
+                  {isGroupRental ? <Users className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
                   {submitting
                     ? tr('Securing Escrow...', 'Sécurisation Séquestre...', 'جاري تأمين الضمان...')
-                    : item.instant_booking
-                      ? tr('Instant Book & Lock Escrow', 'Réserver & Bloquer Séquestre', 'حجز فوري وتأمين الضمان')
-                      : tr('Request Booking', 'Demander la Réservation', 'طلب الحجز')}
+                    : isGroupRental
+                      ? tr('Create Group Booking & Send Invites', 'Créer Réservation & Envoyer Invitations', 'إنشاء الحجز الجماعي وإرسال الدعوات')
+                      : item.instant_booking
+                        ? tr('Instant Book & Lock Escrow', 'Réserver & Bloquer Séquestre', 'حجز فوري وتأمين الضمان')
+                        : tr('Request Booking', 'Demander la Réservation', 'طلب الحجز')}
                 </button>
               </>
             ) : (

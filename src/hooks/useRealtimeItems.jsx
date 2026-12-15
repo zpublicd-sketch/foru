@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchPublicProfilesMap, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
+
+const PUBLIC_ITEM_CARD_COLUMNS =
+  'id, owner_id, title, description, category, condition, daily_price_mad, deposit_mad, quality_score, city, city_id, neighborhood, neighborhood_id, approx_lat, approx_lng, photos, delivery_available, allows_delivery, allows_pickup, instant_booking, last_minute_discount_pct, resell_enabled, resell_price_mad, is_featured, status, created_at';
 
 export function useRealtimeItems({ ownerId = null, enableToastOnInsert = true } = {}) {
   const [items, setItems] = useState([]);
@@ -18,7 +21,7 @@ export function useRealtimeItems({ ownerId = null, enableToastOnInsert = true } 
     if (!silent) setLoading(true);
     let query = supabase
       .from('items')
-      .select('*')
+      .select(PUBLIC_ITEM_CARD_COLUMNS)
       .order('is_featured', { ascending: false })
       .order('created_at', { ascending: false });
 
@@ -127,5 +130,8 @@ export function useRealtimeItems({ ownerId = null, enableToastOnInsert = true } 
     };
   }, [fetchItems, ownerId, enableToastOnInsert, addToast]);
 
-  return { items, loading, error, refetch: fetchItems };
+  return useMemo(
+    () => ({ items, loading, error, refetch: fetchItems }),
+    [items, loading, error, fetchItems]
+  );
 }

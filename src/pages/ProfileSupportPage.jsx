@@ -26,6 +26,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import { supabase, uploadToBucket } from '../lib/supabase';
 import { SpotlightCard } from '../components/ui/SpotlightCard';
+import { SubscriptionReferenceCard } from '../components/ui/SubscriptionStatusStrip';
+import { UserAvatar } from '../components/ui/UserAvatar';
 import { getCitySelectOptions, normalizeMoroccanPhone, validateMoroccanPhone } from '../utils/loopaLogic';
 
 export function ProfileSupportPage() {
@@ -84,8 +86,8 @@ export function ProfileSupportPage() {
         setCity(profile.city || 'Casablanca');
         setBio(profile.bio || '');
         setAvatarUrl(profile.avatar_url || '');
-      } else if (profile.avatar_url) {
-        setAvatarUrl(profile.avatar_url);
+      } else {
+        setAvatarUrl(profile.avatar_url || '');
       }
     }
   }, [profile, user?.email]);
@@ -110,7 +112,11 @@ export function ProfileSupportPage() {
 
   const handleRemoveAvatar = async () => {
     if (!user?.id || !supabase) return;
-    await supabase.from('profiles').update({ avatar_url: '' }).eq('id', user.id);
+    const { error } = await supabase.from('profiles').update({ avatar_url: '' }).eq('id', user.id);
+    if (error) {
+      addToast({ title: tr('Failed to remove photo', 'Échec de suppression', 'تعذر حذف الصورة'), description: error.message, type: 'error' });
+      return;
+    }
     setAvatarUrl('');
     await refreshProfile();
     addToast({ title: tr('Profile photo removed', 'Photo supprimée', 'تمت إزالة الصورة'), type: 'info' });
@@ -543,17 +549,14 @@ export function ProfileSupportPage() {
 
           {/* Profile Photo Uploader */}
           <div className="flex items-center gap-4 rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-3.5">
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt={fullName || 'Profile photo'}
-                className="w-16 h-16 rounded-2xl object-cover shrink-0 border border-white/15"
-              />
-            ) : (
-              <div className="w-16 h-16 rounded-2xl bg-loop-gradient text-white font-display font-bold text-2xl flex items-center justify-center shrink-0">
-                {(fullName || user?.email || 'L')[0].toUpperCase()}
-              </div>
-            )}
+            <UserAvatar
+              src={avatarUrl}
+              name={fullName || user?.email || 'L'}
+              alt={fullName || 'Profile photo'}
+              sizeClass="w-16 h-16"
+              roundedClass="rounded-2xl"
+              textClass="font-bold text-2xl"
+            />
             <div className="flex-1 min-w-0 space-y-1.5">
               <p className="text-xs font-bold text-slate-900 dark:text-white">
                 {tr('Profile Photo', 'Photo de Profil', 'صورة الملف الشخصي')}
@@ -769,6 +772,8 @@ export function ProfileSupportPage() {
             </SpotlightCard>
           ) : (
             <>
+              <SubscriptionReferenceCard variant="panel" />
+
               <SpotlightCard innerClassName="p-6 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="font-display font-bold text-base flex items-center gap-2 text-slate-900 dark:text-white">

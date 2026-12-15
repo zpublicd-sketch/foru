@@ -32,20 +32,20 @@ export function BackgroundFlow() {
       aria-hidden="true"
       className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden"
     >
-      {/* Subtle Cursor-Following Ambient Aura */}
+      {/* Subtle Cursor-Following Ambient Aura (radial gradient, zero live filter blur) */}
       {!prefersReduced && (
         <motion.div
           style={{
             x: smoothX,
             y: smoothY,
             background:
-              'radial-gradient(circle, rgba(232, 67, 147, 0.14) 0%, rgba(249, 115, 22, 0.08) 42%, transparent 70%)',
+              'radial-gradient(circle, rgba(232, 67, 147, 0.18) 0%, rgba(249, 115, 22, 0.1) 40%, transparent 70%)',
           }}
-          className="hidden md:block absolute top-0 left-0 w-[480px] h-[480px] rounded-full blur-3xl opacity-95 dark:opacity-100"
+          className="hidden md:block absolute top-0 left-0 w-[480px] h-[480px] rounded-full opacity-95 dark:opacity-100 will-change-transform"
         />
       )}
 
-      {/* Drifting Aurora Gradient Orbs (balanced for both light & dark modes) */}
+      {/* Drifting Aurora Gradient Orbs (radial gradients without live GPU blur repaints) */}
       <motion.div
         animate={
           prefersReduced
@@ -53,7 +53,11 @@ export function BackgroundFlow() {
             : { x: [0, 48, -24, 0], y: [0, 32, 56, 0], scale: [1, 1.08, 0.96, 1] }
         }
         transition={{ repeat: Infinity, duration: 22, ease: 'easeInOut' }}
-        className="absolute -top-32 -left-24 w-[420px] h-[420px] sm:w-[540px] sm:h-[540px] rounded-full bg-[#E84393]/[0.18] dark:bg-[#E84393]/[0.15] blur-[105px] dark:blur-[110px]"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(232, 67, 147, 0.21) 0%, rgba(232, 67, 147, 0.08) 44%, transparent 72%)',
+        }}
+        className="absolute -top-32 -left-24 w-[480px] h-[480px] sm:w-[660px] sm:h-[660px] rounded-full will-change-transform"
       />
 
       <motion.div
@@ -63,7 +67,11 @@ export function BackgroundFlow() {
             : { x: [0, -56, 20, 0], y: [0, 44, -28, 0], scale: [1, 0.94, 1.07, 1] }
         }
         transition={{ repeat: Infinity, duration: 26, ease: 'easeInOut' }}
-        className="absolute top-[24%] -right-32 w-[440px] h-[440px] sm:w-[560px] sm:h-[560px] rounded-full bg-[#F97316]/[0.16] dark:bg-[#F97316]/[0.13] blur-[110px] dark:blur-[120px]"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(249, 115, 22, 0.18) 0%, rgba(249, 115, 22, 0.07) 45%, transparent 72%)',
+        }}
+        className="absolute top-[24%] -right-32 w-[500px] h-[500px] sm:w-[680px] sm:h-[680px] rounded-full will-change-transform"
       />
 
       <motion.div
@@ -73,7 +81,11 @@ export function BackgroundFlow() {
             : { x: [0, 40, -30, 0], y: [0, -40, 20, 0], scale: [1, 1.1, 0.95, 1] }
         }
         transition={{ repeat: Infinity, duration: 24, ease: 'easeInOut' }}
-        className="absolute -bottom-36 left-[12%] w-[460px] h-[460px] sm:w-[600px] sm:h-[600px] rounded-full bg-emerald-500/[0.15] dark:bg-emerald-500/[0.12] blur-[110px] dark:blur-[120px]"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(16, 185, 129, 0.05) 45%, transparent 72%)',
+        }}
+        className="absolute -bottom-36 left-[12%] w-[520px] h-[520px] sm:w-[700px] sm:h-[700px] rounded-full will-change-transform"
       />
 
       <motion.div
@@ -83,14 +95,18 @@ export function BackgroundFlow() {
             : { x: [0, -34, 28, 0], y: [0, -24, 34, 0] }
         }
         transition={{ repeat: Infinity, duration: 20, ease: 'easeInOut' }}
-        className="hidden sm:block absolute bottom-[18%] right-[18%] w-[340px] h-[340px] rounded-full bg-sky-400/[0.14] dark:bg-sky-500/[0.09] blur-[95px] dark:blur-[100px]"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(56, 189, 248, 0.11) 0%, transparent 68%)',
+        }}
+        className="hidden sm:block absolute bottom-[18%] right-[18%] w-[380px] h-[380px] rounded-full will-change-transform"
       />
 
-      {/* Flowing SVG Ribbons & Animated Circular Energy Streams (softly blurred into deep bg) */}
+      {/* Flowing SVG Ribbons & Animated Circular Energy Streams */}
       <svg
         viewBox="0 0 1440 900"
         preserveAspectRatio="xMidYMid slice"
-        className="absolute inset-0 w-full h-full opacity-85 dark:opacity-70 blur-[5px] sm:blur-[7px]"
+        className="absolute inset-0 w-full h-full opacity-50 dark:opacity-35"
         fill="none"
       >
         <defs>
@@ -200,7 +216,7 @@ export function BackgroundFlow() {
               duration: node.duration,
               ease: 'easeInOut',
             }}
-            className={`absolute rounded-full ${node.color} blur-[4px]`}
+            className={`absolute rounded-full ${node.color} will-change-transform`}
           />
         ))}
     </div>

@@ -2,7 +2,6 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { LayoutGroup, motion } from 'framer-motion';
 import {
-  Bell,
   Compass,
   Globe,
   Home,
@@ -18,6 +17,8 @@ import {
 } from 'lucide-react';
 import { LoopaLogo } from './LoopaLogo';
 import { ModernSelect } from './ModernSelect';
+import { UserAvatar } from './UserAvatar';
+import { NotificationBell } from '../booking/NotificationBell';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
@@ -30,11 +31,10 @@ export function GlassNavbar({ visible: controlledVisible }) {
   const { isDark, toggleTheme } = useTheme();
   const { lang, setLang, isRtl, t, tr } = useLanguage();
   const { user, profile, isAdmin, signOut } = useAuth();
-  const { notifications, unreadCount } = useNotifications(user?.id, 'navbar');
+  const { notifications } = useNotifications(user?.id, 'navbar-count');
   const adminAlertCount = notifications.filter(
     (n) => !n.is_read && (['kyc', 'dispute'].includes(n.type) || n.link === '/admin')
   ).length;
-  const bellCount = isAdmin ? adminAlertCount : unreadCount;
   const { bookings } = useRealtimeBookings({
     userId: !isAdmin && user?.id ? user.id : null,
     scope: 'navbar',
@@ -201,31 +201,23 @@ export function GlassNavbar({ visible: controlledVisible }) {
 
             {user ? (
               <>
-                <Link
-                  to={isAdmin ? '/admin' : '/dashboard?tab=notifications'}
-                  className="relative p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 transition-colors shrink-0"
-                  aria-label="Notifications"
-                >
-                  <Bell className="w-4 h-4" />
-                  {bellCount > 0 && (
-                    <span className="absolute top-1.5 end-1.5 w-2 h-2 rounded-full bg-[#E84393]" />
-                  )}
-                </Link>
+                <NotificationBell
+                  userId={user?.id}
+                  isAdmin={isAdmin}
+                  adminAlertCount={adminAlertCount}
+                />
                 <Link
                   to="/profile"
                   className="inline-flex items-center gap-2 rounded-full p-1 sm:ps-1.5 sm:pe-3 sm:py-1 bg-slate-900/[0.06] dark:bg-white/10 text-xs font-semibold text-slate-800 dark:text-white shrink-0"
                 >
-                  {profile?.avatar_url ? (
-                    <img
-                      src={profile.avatar_url}
-                      alt={profile.full_name || 'Profile'}
-                      className="w-6 h-6 rounded-full object-cover shrink-0"
-                    />
-                  ) : (
-                    <span className="w-6 h-6 rounded-full bg-loop-gradient text-white flex items-center justify-center text-[11px] font-bold shrink-0">
-                      {(profile?.full_name || user.email || 'L')[0].toUpperCase()}
-                    </span>
-                  )}
+                  <UserAvatar
+                    src={profile?.avatar_url}
+                    name={profile?.full_name || user.email || 'L'}
+                    alt={profile?.full_name || 'Profile'}
+                    sizeClass="w-6 h-6"
+                    textClass="text-[11px] font-bold"
+                    imgClassName=""
+                  />
                   <span className="hidden lg:inline max-w-[90px] truncate">
                     {profile?.full_name?.split(' ')[0] || 'Account'}
                   </span>

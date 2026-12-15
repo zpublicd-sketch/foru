@@ -191,19 +191,26 @@ export function AuthPage() {
     if (data?.user?.id) {
       const { data: p } = await supabase
         .from('profiles')
-        .select('role, account_status, suspension_reason')
+        .select('role, account_status, suspended_until, suspension_reason')
         .eq('id', data.user.id)
         .maybeSingle();
-      if (p?.account_status === 'suspended') {
-        await supabase.auth.signOut({ scope: 'local' });
+      const isRestricted =
+        p?.account_status === 'banned' ||
+        (p?.account_status === 'suspended' &&
+          (!p?.suspended_until || new Date(p.suspended_until) > new Date()));
+      if (isRestricted) {
         setSubmitting(false);
         addToast({
-          title: tr('Account Suspended', 'Compte Suspendu', 'تم تعليق الحساب'),
+          title:
+            p?.account_status === 'banned'
+              ? tr('Account Banned', 'Compte Banni', 'الحساب محظور')
+              : tr('Account Suspended', 'Compte Suspendu', 'تم تعليق الحساب'),
           description: p.suspension_reason
             ? `${tr('Reason:', 'Motif :', 'السبب:')} ${p.suspension_reason}`
-            : tr('Your account has been suspended by Admin.', 'Votre compte a été suspendu par l’Admin.', 'تم تعليق حسابك من طرف الإدارة.'),
+            : tr('Review your status and submit an appeal.', 'Consultez votre statut et soumettez un recours.', 'راجع حالة حسابك أو قدّم طلب مراجعة.'),
           type: 'error',
         });
+        navigate('/account-suspended', { replace: true });
         return;
       }
       if (!target) {

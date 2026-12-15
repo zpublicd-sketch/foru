@@ -31,6 +31,11 @@ import { ItemCard } from '../components/ui/ItemCard';
 import { ModernNumberInput } from '../components/ui/ModernNumberInput';
 import { ActiveLoopsPanel } from '../components/dashboard/ActiveLoopsPanel';
 import { MessagesInboxPanel } from '../components/dashboard/MessagesInboxPanel';
+import { GroupInviteModal } from '../components/booking/GroupInviteModal';
+import {
+  MembershipStatusPill,
+  SubscriptionReferenceCard,
+} from '../components/ui/SubscriptionStatusStrip';
 import { WalletPage } from './WalletPage';
 import { COMMISSION_RATE, getItemStatusMeta, requiresModerationReview } from '../utils/loopaLogic';
 
@@ -72,6 +77,8 @@ export function DashboardPage() {
   });
   const { notifications, unreadCount, markAllRead, markOneRead } = useNotifications(user?.id, 'dashboard');
   const [notifFilter, setNotifFilter] = useState('all'); // 'all' | 'unread'
+  const [modalInviteToken, setModalInviteToken] = useState(null);
+  const [modalGroupId, setModalGroupId] = useState(null);
 
   const rawTab = searchParams.get('tab') || 'active-loops';
   const activeTab = VALID_DASHBOARD_TABS.has(rawTab) ? rawTab : 'active-loops';
@@ -103,7 +110,7 @@ export function DashboardPage() {
 
   // KPI computations
   const activeLoops = bookings.filter((b) =>
-    ['confirmed', 'handover_verified', 'active', 'return_verified'].includes(b.status)
+    ['pending_hold', 'confirmed', 'handover_verified', 'active', 'return_verified'].includes(b.status)
   );
   const activeRentingCount = activeLoops.filter((b) => b.renter_id === user?.id).length;
   const activeLendingCount = activeLoops.filter((b) => b.owner_id === user?.id).length;
@@ -248,9 +255,12 @@ export function DashboardPage() {
       {/* Header + Animated Role Switcher (clear separation below sticky navbar) */}
       <div className="pt-2 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-xs font-mono uppercase tracking-wider text-[#F97316]">
-            {userCity} Hub • {profile?.verified_owner ? tr('Verified Owner', 'Propriétaire Vérifié', 'مالك موثق') : tr('Standard Member', 'Membre Standard', 'عضو عادي')}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-mono uppercase tracking-wider text-[#F97316]">
+              {userCity} Hub • {profile?.verified_owner ? tr('Verified Owner', 'Propriétaire Vérifié', 'مالك موثق') : tr('Standard Member', 'Membre Standard', 'عضو عادي')}
+            </p>
+            <MembershipStatusPill active={profile?.membership_tier === 'plus'} />
+          </div>
           <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white mt-0.5 truncate">
             {tr('Welcome,', 'Bienvenue,', 'مرحباً،')} {profile?.full_name || user?.email?.split('@')[0] || 'Looper'}
           </h1>
@@ -323,6 +333,9 @@ export function DashboardPage() {
         </SpotlightCard>
       </div>
 
+      {/* B. Membership & Active Gear Packs Reference Strip */}
+      <SubscriptionReferenceCard variant="compact" />
+
       {/* TAB 1: Active Loops (Default) */}
       {activeTab === 'active-loops' && (
         <ActiveLoopsPanel bookings={bookings} refetch={refetchBookings} />
@@ -333,13 +346,13 @@ export function DashboardPage() {
 
       {/* TAB: Saved / Favorite Items */}
       {activeTab === 'saved' && (
-        <SpotlightCard className="p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
+        <SpotlightCard innerClassName="p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1.5">
               <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
                 {tr('Saved & Favorite Items', 'Articles Favoris Enregistrés', 'العناصر المحفوظة والمفضلة')} ({savedItems.length})
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                 {tr('Quickly access gear you bookmarked across Morocco.', 'Retrouvez rapidement les équipements enregistrés.', 'الوصول السريع للمعدات التي قمت بحفظها.')}
               </p>
             </div>
@@ -351,7 +364,7 @@ export function DashboardPage() {
             </Link>
           </div>
           {savedItems.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/10 p-10 text-center space-y-2">
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/10 p-10 text-center space-y-3">
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 {tr('No saved items yet. Tap the bookmark icon on any listing to save it here.', 'Aucun favori pour l’instant.', 'لا توجد عناصر محفوظة حالياً.')}
               </p>
@@ -368,13 +381,13 @@ export function DashboardPage() {
 
       {/* TAB 2: My Listings */}
       {activeTab === 'listings' && (
-        <SpotlightCard className="p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
+        <SpotlightCard innerClassName="p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1.5">
               <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
                 My Gear Listings ({myItems.length})
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                 Toggle availability, adjust daily MAD rates, edit details, or remove idle listings.
               </p>
             </div>
@@ -387,7 +400,7 @@ export function DashboardPage() {
           </div>
 
           {myItems.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/10 p-10 text-center space-y-3">
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/10 p-10 text-center space-y-4">
               <p className="text-sm text-slate-500 dark:text-slate-400">You haven’t listed any items yet.</p>
               <Link
                 to="/list-item"
@@ -411,6 +424,8 @@ export function DashboardPage() {
                       <img
                         src={item.photos?.[0] || '/placeholder.svg'}
                         alt={item.title}
+                        loading="lazy"
+                        decoding="async"
                         className="w-16 h-16 rounded-xl object-cover shrink-0 bg-[#F6F4EE]"
                       />
                       <div className="min-w-0 space-y-1">
@@ -523,7 +538,7 @@ export function DashboardPage() {
       {/* TAB 3: Requests & History (Expanded 100% Full Width) */}
       {activeTab === 'history' && (
         <div className="space-y-6">
-          <SpotlightCard className="p-6 space-y-4">
+          <SpotlightCard innerClassName="p-6 space-y-5">
             <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
               {tr('Booking Requests, Past Loops & Cancelled', 'Demandes, Locations Passées & Annulations', 'طلبات الحجز، السجل والملغاة')} ({pastAndPendingBookings.length})
             </h2>
@@ -623,7 +638,7 @@ export function DashboardPage() {
           </SpotlightCard>
 
           {/* Submitted & Received Reviews (Full Width) */}
-          <SpotlightCard className="p-6 space-y-4">
+          <SpotlightCard innerClassName="p-6 space-y-5">
             <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
               {tr('Submitted & Received Reviews', 'Avis Envoyés & Reçus', 'التقييمات المرسلة والمستلمة')} ({reviews.length})
             </h2>
@@ -739,36 +754,84 @@ export function DashboardPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {displayedNotifications.map((n) => (
-                  <Link
-                    key={n.id}
-                    to={n.link || '/dashboard?tab=active-loops'}
-                    onClick={() => {
-                      if (!n.is_read) markOneRead(n.id);
-                    }}
-                    className={`block rounded-2xl p-4 border text-xs transition-colors ${
-                      n.is_read
-                        ? 'border-slate-200/70 dark:border-white/5 bg-slate-50/60 dark:bg-white/[0.02] opacity-80 hover:opacity-100'
-                        : 'border-[#E84393]/35 bg-[#E84393]/[0.06] hover:bg-[#E84393]/10'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        {!n.is_read && <span className="w-2 h-2 rounded-full bg-[#E84393] shrink-0" />}
-                        <p className="font-bold text-sm text-slate-900 dark:text-white">{n.title}</p>
+                {displayedNotifications.map((n) => {
+                  const payload = n.payload || {};
+                  const isGroupNotif = String(n.type || '').startsWith('group_rental') && (payload.invite_token || payload.group_rental_id);
+                  if (isGroupNotif) {
+                    return (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => {
+                          if (!n.is_read) markOneRead(n.id);
+                          if (n.type === 'group_rental_invite' && payload.invite_token) {
+                            setModalInviteToken(String(payload.invite_token));
+                            setModalGroupId(null);
+                          } else if (payload.group_rental_id) {
+                            setModalGroupId(String(payload.group_rental_id));
+                            setModalInviteToken(null);
+                          }
+                        }}
+                        className={`w-full text-start block rounded-2xl p-4 border text-xs transition-colors ${
+                          n.is_read
+                            ? 'border-slate-200/70 dark:border-white/5 bg-slate-50/60 dark:bg-white/[0.02] opacity-80 hover:opacity-100'
+                            : 'border-[#E84393]/35 bg-[#E84393]/[0.06] hover:bg-[#E84393]/10'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {!n.is_read && <span className="w-2 h-2 rounded-full bg-[#E84393] shrink-0" />}
+                            <p className="font-bold text-sm text-slate-900 dark:text-white">{n.title}</p>
+                          </div>
+                          <span className="text-[11px] font-mono text-slate-400 shrink-0">
+                            {n.created_at ? new Date(n.created_at).toLocaleString() : ''}
+                          </span>
+                        </div>
+                        <p className="text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">{n.message || n.body}</p>
+                      </button>
+                    );
+                  }
+                  return (
+                    <Link
+                      key={n.id}
+                      to={n.action_url || n.link || '/dashboard?tab=active-loops'}
+                      onClick={() => {
+                        if (!n.is_read) markOneRead(n.id);
+                      }}
+                      className={`block rounded-2xl p-4 border text-xs transition-colors ${
+                        n.is_read
+                          ? 'border-slate-200/70 dark:border-white/5 bg-slate-50/60 dark:bg-white/[0.02] opacity-80 hover:opacity-100'
+                          : 'border-[#E84393]/35 bg-[#E84393]/[0.06] hover:bg-[#E84393]/10'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {!n.is_read && <span className="w-2 h-2 rounded-full bg-[#E84393] shrink-0" />}
+                          <p className="font-bold text-sm text-slate-900 dark:text-white">{n.title}</p>
+                        </div>
+                        <span className="text-[11px] font-mono text-slate-400 shrink-0">
+                          {n.created_at ? new Date(n.created_at).toLocaleString() : ''}
+                        </span>
                       </div>
-                      <span className="text-[11px] font-mono text-slate-400 shrink-0">
-                        {n.created_at ? new Date(n.created_at).toLocaleString() : ''}
-                      </span>
-                    </div>
-                    <p className="text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">{n.body}</p>
-                  </Link>
-                ))}
+                      <p className="text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">{n.message || n.body}</p>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </SpotlightCard>
         );
       })()}
+      <GroupInviteModal
+        open={Boolean(modalInviteToken || modalGroupId)}
+        inviteToken={modalInviteToken}
+        groupRentalId={modalGroupId}
+        onClose={() => {
+          setModalInviteToken(null);
+          setModalGroupId(null);
+        }}
+        onUpdated={refetchBookings}
+      />
     </div>
   );
 }

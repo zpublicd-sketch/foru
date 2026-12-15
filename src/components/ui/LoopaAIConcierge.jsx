@@ -345,7 +345,7 @@ export function LoopaAIConcierge({ open, onClose }) {
   const [sessionCount, setSessionCount] = useState(0);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [limitNotice, setLimitNotice] = useState('');
-  const endOfMessagesRef = useRef(null);
+  const messagesScrollRef = useRef(null);
 
   const sessionLimitReached = sessionCount >= MAX_SESSION_MESSAGES;
 
@@ -359,8 +359,8 @@ export function LoopaAIConcierge({ open, onClose }) {
     lang === 'fr' ? SUGGESTIONS_FR : lang === 'ar' ? SUGGESTIONS_AR : SUGGESTIONS_EN;
 
   useEffect(() => {
-    if (open) {
-      endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (open && messagesScrollRef.current) {
+      messagesScrollRef.current.scrollTop = messagesScrollRef.current.scrollHeight;
     }
   }, [open, messages, searching]);
 
@@ -560,17 +560,17 @@ export function LoopaAIConcierge({ open, onClose }) {
       )}
       widthClass="max-w-xl"
     >
-      <div className="flex flex-col h-full min-w-0">
+      <div className="flex flex-col flex-1 min-h-0 min-w-0">
         {/* Quick Prompts & Reset */}
-        <div className="flex items-start justify-between gap-2 mb-4">
-          <div className="flex flex-wrap gap-1.5 min-w-0 flex-1">
+        <div className="shrink-0 flex items-center justify-between gap-2 mb-3">
+          <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 min-w-0 flex-1 overflow-x-auto no-scrollbar py-0.5">
             {suggestions.map((s) => (
               <button
                 key={s}
                 type="button"
                 disabled={searching || cooldownSeconds > 0 || sessionLimitReached}
                 onClick={() => handleAsk(s)}
-                className="text-start text-[11px] leading-snug rounded-2xl px-3 py-1.5 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 transition-colors disabled:opacity-50 max-w-full"
+                className="shrink-0 whitespace-nowrap sm:whitespace-normal text-start text-[11px] leading-snug rounded-2xl px-3 py-1.5 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 transition-colors disabled:opacity-50"
               >
                 {s}
               </button>
@@ -593,7 +593,7 @@ export function LoopaAIConcierge({ open, onClose }) {
         </div>
 
         {/* Chat History */}
-        <div className="flex-1 overflow-y-auto overscroll-contain space-y-4 pe-1 min-w-0">
+        <div ref={messagesScrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 pe-1 min-w-0 no-scrollbar">
           <div className="flex flex-col items-start">
             <div className="max-w-[92%] sm:max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed bg-slate-100 dark:bg-[#171A23] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#F97316] mb-1">
@@ -682,7 +682,6 @@ export function LoopaAIConcierge({ open, onClose }) {
               </span>
             </div>
           )}
-          <div ref={endOfMessagesRef} />
         </div>
 
         {/* Cooldown / Session Cap Notice */}
@@ -712,7 +711,7 @@ export function LoopaAIConcierge({ open, onClose }) {
             e.preventDefault();
             handleAsk();
           }}
-          className="mt-3 pt-3 border-t border-slate-200 dark:border-white/10 flex items-center gap-2 min-w-0"
+          className="shrink-0 mt-3 pt-3 border-t border-slate-200 dark:border-white/10 flex items-center gap-2 min-w-0"
         >
           <input
             type="text"

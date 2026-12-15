@@ -220,7 +220,14 @@ export function OrbitalHero() {
               transition={{ duration: 0.25 }}
             >
               <div className="relative rounded-2xl overflow-hidden bg-[#F6F4EE] aspect-[4/3]">
-                <img src={current.photo} alt={current.title} className="w-full h-full object-cover" />
+                <img
+                  src={current.photo}
+                  alt={current.title}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  className="w-full h-full object-cover"
+                />
                 <div className="absolute top-2 start-2 rounded-full bg-[#090B10]/80 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-mono text-emerald-300 border border-emerald-400/30 flex items-center gap-1">
                   <ShieldCheck className="w-3 h-3" /> {tr('Escrow Protected', 'Sous Séquestre', 'محمي بالضمان')}
                 </div>

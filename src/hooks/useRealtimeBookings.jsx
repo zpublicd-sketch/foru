@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchPublicProfilesMap, isSupabaseConfigured, supabase } from '../lib/supabase';
 
 const BOOKING_SAFE_COLUMNS =
@@ -82,5 +82,8 @@ export function useRealtimeBookings({ userId = null, itemId = null, scope = 'def
     };
   }, [fetchBookings, userId, itemId, scope]);
 
-  return { bookings, loading, error, refetch: fetchBookings };
+  return useMemo(
+    () => ({ bookings, loading, error, refetch: fetchBookings }),
+    [bookings, loading, error, fetchBookings]
+  );
 }

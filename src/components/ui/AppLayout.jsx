@@ -1,11 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AlertTriangle, Lock, MessageCircle, Sparkles } from 'lucide-react';
 import { GlassNavbar } from './GlassNavbar';
 import { BackgroundFlow } from './BackgroundFlow';
 import { HubMobileTabs, HubSidebar } from './HubSidebar';
-import { LoopaAIConcierge } from './LoopaAIConcierge';
 import { LoopaLogo } from './LoopaLogo';
+
+const LoopaAIConcierge = lazy(() =>
+  import('./LoopaAIConcierge').then((m) => ({ default: m.LoopaAIConcierge }))
+);
 import { TopProgressBar } from './PageLoader';
 import { useAuth } from '../../context/AuthContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
@@ -166,14 +169,18 @@ export function AppLayout({ children }) {
           onClick={openAI}
           aria-label="Open LOOPA AI Concierge"
           title="LOOPA AI Concierge (⌘K)"
-          className={`fixed bottom-20 md:bottom-6 end-4 sm:end-6 z-40 inline-flex items-center justify-center w-12 h-12 rounded-full bg-loop-gradient text-white shadow-glow hover:brightness-110 hover:shadow-[0_0_28px_rgba(232,67,147,0.6)] active:brightness-95 transition-all duration-300 ease-out ${
+          className={`fixed bottom-20 md:bottom-6 end-4 sm:end-6 z-40 inline-flex items-center justify-center w-12 h-12 rounded-full bg-loop-gradient text-white shadow-glow hover:brightness-110 hover:shadow-[0_0_28px_rgba(232,67,147,0.6)] active:brightness-95 transition-[transform,opacity,filter,box-shadow] duration-300 ease-out ${
             chromeVisible ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-28 scale-90 opacity-0 pointer-events-none'
           }`}
         >
           <Sparkles className="w-5 h-5" />
         </button>
       )}
-      {!isAdmin && aiEnabled && <LoopaAIConcierge open={aiOpen} onClose={closeAI} />}
+      {!isAdmin && aiEnabled && aiOpen && (
+        <Suspense fallback={null}>
+          <LoopaAIConcierge open={aiOpen} onClose={closeAI} />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -23,7 +23,10 @@ export function useScrollVisibility(resetKey, { enabled = true } = {}) {
 
   useEffect(() => {
     if (!enabled) return undefined;
-    const onScroll = () => {
+    let rafId = 0;
+
+    const updateVisibility = () => {
+      rafId = 0;
       const currentY = Math.max(0, window.scrollY);
       const delta = currentY - lastScrollY.current;
       const isTop = currentY <= 32;
@@ -35,7 +38,7 @@ export function useScrollVisibility(resetKey, { enabled = true } = {}) {
         docHeight > window.innerHeight + 40 &&
         window.innerHeight + currentY >= docHeight - 24;
 
-      setAtTop(isTop);
+      setAtTop((prev) => (prev === isTop ? prev : isTop));
 
       if (stopTimerRef.current) {
         clearTimeout(stopTimerRef.current);
@@ -43,18 +46,18 @@ export function useScrollVisibility(resetKey, { enabled = true } = {}) {
       }
 
       if (isTop || isBottom) {
-        setVisible(true);
+        setVisible((prev) => (prev ? prev : true));
       } else {
         if (delta > 4 && currentY > 72) {
-          setVisible(false);
+          setVisible((prev) => (prev ? false : prev));
         } else if (delta < -4) {
-          setVisible(true);
+          setVisible((prev) => (prev ? prev : true));
         }
 
         // Always re-arm the scroll-stop timer so tiny trailing scroll ticks
         // never leave the header, bottom bar, or AI button stuck hidden.
         stopTimerRef.current = setTimeout(() => {
-          setVisible(true);
+          setVisible((prev) => (prev ? prev : true));
         }, 380);
       }
 
@@ -63,8 +66,14 @@ export function useScrollVisibility(resetKey, { enabled = true } = {}) {
       }
     };
 
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(updateVisibility);
+    };
+
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', onScroll);
       if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
     };

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { useSiteSettings } from './SiteSettingsContext';
 
@@ -30,8 +30,13 @@ export function UIProvider({ children }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isAdmin, aiEnabled]);
 
+  const value = useMemo(
+    () => ({ aiOpen, setAiOpen, openAI, closeAI }),
+    [aiOpen, openAI, closeAI]
+  );
+
   return (
-    <UIContext.Provider value={{ aiOpen, setAiOpen, openAI, closeAI }}>
+    <UIContext.Provider value={value}>
       {children}
     </UIContext.Provider>
   );
