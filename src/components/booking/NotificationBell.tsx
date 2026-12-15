@@ -4,6 +4,8 @@ import { Bell, CheckCheck, Users } from 'lucide-react';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useLanguage } from '../../context/LanguageContext';
 import { GroupInviteModal } from './GroupInviteModal';
+import { UserAvatar } from '../ui/UserAvatar';
+import { formatNotificationDisplay, formatShortRelativeTime } from '../../utils/notificationHelpers';
 
 export interface NotificationBellProps {
   userId?: string | null;
@@ -16,7 +18,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
   isAdmin = false,
   adminAlertCount = 0,
 }) => {
-  const { tr } = useLanguage();
+  const { lang, tr } = useLanguage();
   const navigate = useNavigate();
   const { notifications, unreadCount, markAllRead, markOneRead } = useNotifications(userId, 'navbar');
 
@@ -26,6 +28,17 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
   const wrapRef = useRef<HTMLDivElement>(null);
 
   const badgeCount = isAdmin ? adminAlertCount : unreadCount;
+
+  useEffect(() => {
+    const onExternalNavigate = (e: Event) => {
+      const target = (e as CustomEvent<string>).detail;
+      if (target) {
+        navigate(target);
+      }
+    };
+    window.addEventListener('loopa:navigate', onExternalNavigate);
+    return () => window.removeEventListener('loopa:navigate', onExternalNavigate);
+  }, [navigate]);
 
   useEffect(() => {
     if (!dropdownOpen) return undefined;
@@ -57,7 +70,18 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
       return;
     }
 
-    navigate(n.action_url || n.link || (isAdmin ? '/admin' : '/dashboard?tab=notifications'));
+    const formatted = formatNotificationDisplay(n, tr, { isAdmin });
+    navigate(formatted.targetUrl);
+    if (isAdmin && formatted.isChat && (formatted.senderId || formatted.conversationId)) {
+      window.dispatchEvent(
+        new CustomEvent('loopa:open-admin-chat', {
+          detail: {
+            userId: formatted.senderId,
+            conversationId: formatted.conversationId,
+          },
+        })
+      );
+    }
   };
 
   return (
@@ -108,29 +132,54 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                   {tr('No notifications yet.', 'Aucune notification.', 'لا توجد إشعارات بعد.')}
                 </p>
               ) : (
-                notifications.slice(0, 8).map((n: any) => (
-                  <button
-                    key={n.id}
-                    type="button"
-                    onClick={() => handleNotificationClick(n)}
-                    className={`w-full text-start px-4 py-3 text-xs transition-colors hover:bg-slate-100/70 dark:hover:bg-white/5 ${
-                      !n.is_read ? 'bg-[#E84393]/[0.05]' : ''
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                        {!n.is_read && <span className="w-1.5 h-1.5 rounded-full bg-[#E84393] shrink-0" />}
-                        {String(n.type || '').startsWith('group_rental') && (
-                          <Users className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                        )}
-                        <span className="line-clamp-1">{n.title}</span>
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
-                      {n.message || n.body}
-                    </p>
-                  </button>
-                ))
+                notifications.slice(0, 8).map((n: any) => {
+                  const formatted = formatNotificationDisplay(n, tr, { isAdmin });
+                  const relTime = formatShortRelativeTime(n.created_at, lang, tr);
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => handleNotificationClick(n)}
+                      className={`w-full text-start px-4 py-3 text-xs transition-colors hover:bg-slate-100/70 dark:hover:bg-white/5 flex items-start gap-2.5 ${
+                        !n.is_read ? 'bg-[#E84393]/[0.05]' : ''
+                      }`}
+                    >
+                      {formatted.isChat && (
+                        <div className="relative shrink-0 mt-0.5">
+                          <UserAvatar
+                            src={formatted.senderAvatarUrl}
+                            name={formatted.senderName}
+                            sizeClass="w-8 h-8"
+                            textClass="font-bold text-[11px]"
+                            imgClassName="border border-slate-200 dark:border-white/15"
+                          />
+                          {!n.is_read && (
+                            <span className="absolute -top-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-[#E84393] ring-2 ring-white dark:ring-[#11141D]" />
+                          )}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className={`text-slate-900 dark:text-white flex items-center gap-1.5 min-w-0 ${!n.is_read ? 'font-bold' : 'font-semibold'}`}>
+                            {!n.is_read && !formatted.isChat && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#E84393] shrink-0" />
+                            )}
+                            {String(n.type || '').startsWith('group_rental') && (
+                              <Users className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                            )}
+                            <span className="line-clamp-1">{formatted.title}</span>
+                          </span>
+                          {relTime && (
+                            <span className="text-[10px] font-mono text-slate-400 shrink-0">{relTime}</span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                          {formatted.body}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })
               )}
             </div>
 

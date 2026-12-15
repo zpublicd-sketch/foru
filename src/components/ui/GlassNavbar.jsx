@@ -25,6 +25,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useRealtimeBookings } from '../../hooks/useRealtimeBookings';
 import { useScrollVisibility } from '../../hooks/useScrollVisibility';
+import { isAdminAlertNotification } from '../../utils/notificationHelpers';
 
 export function GlassNavbar({ visible: controlledVisible }) {
   const { pathname } = useLocation();
@@ -32,9 +33,7 @@ export function GlassNavbar({ visible: controlledVisible }) {
   const { lang, setLang, isRtl, t, tr } = useLanguage();
   const { user, profile, isAdmin, signOut } = useAuth();
   const { notifications } = useNotifications(user?.id, 'navbar-count');
-  const adminAlertCount = notifications.filter(
-    (n) => !n.is_read && (['kyc', 'dispute'].includes(n.type) || n.link === '/admin')
-  ).length;
+  const adminAlertCount = notifications.filter(isAdminAlertNotification).length;
   const { bookings } = useRealtimeBookings({
     userId: !isAdmin && user?.id ? user.id : null,
     scope: 'navbar',

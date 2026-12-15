@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -52,6 +52,11 @@ import { ModerationIncidentsPanel } from '../components/admin/ModerationIncident
 import { DirectChatBox } from '../components/chat/DirectChatBox';
 import { UserAvatar } from '../components/ui/UserAvatar';
 import { getItemStatusMeta, requiresModerationReview } from '../utils/loopaLogic';
+import {
+  formatChatPreviewText,
+  formatShortRelativeTime,
+  isAdminAlertNotification,
+} from '../utils/notificationHelpers';
 
 function UserAvatarThumb({ profile }) {
   return (
@@ -71,18 +76,16 @@ const BOOKING_SAFE_COLUMNS =
 
 export function AdminDashboardPage() {
   const { user: currentAdmin } = useAuth();
-  const { tr } = useLanguage();
+  const { lang, tr } = useLanguage();
   const { maintenanceMode } = useSiteSettings();
   const { addToast } = useToast();
   const { notifications: adminNotifications, markAllRead: markAdminAlertsRead } = useNotifications(
     currentAdmin?.id,
     'admin'
   );
-  const unreadAdminAlerts = adminNotifications.filter(
-    (n) => !n.is_read && (['kyc', 'dispute'].includes(n.type) || n.link === '/admin')
-  ).length;
+  const unreadAdminAlerts = adminNotifications.filter(isAdminAlertNotification).length;
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'overview'); // overview | users | catalog | moderation | chat-moderation | chat | audit | settings
   const [pendingAppealsCount, setPendingAppealsCount] = useState(0);
   const [profiles, setProfiles] = useState([]);
@@ -125,6 +128,79 @@ export function AdminDashboardPage() {
   const [activeConvId, setActiveConvId] = useState(null);
   const [openingChat, setOpeningChat] = useState(false);
   const [chatUserSearch, setChatUserSearch] = useState('');
+  const [adminInboxMap, setAdminInboxMap] = useState({});
+  const activeChatRef = useRef({ activeTab: 'overview', activeConvId: null, chatTargetUserId: null });
+  const adminIdsRef = useRef(new Set());
+  const handledDeepLinkRef = useRef('');
+
+  useEffect(() => {
+    activeChatRef.current = {
+      activeTab,
+      activeConvId,
+      chatTargetUserId: chatTargetUser?.id || null,
+    };
+  }, [activeTab, activeConvId, chatTargetUser?.id]);
+
+  useEffect(() => {
+    if (activeTab === 'chat' && (activeConvId || chatTargetUser?.id)) {
+      markAdminChatRead(activeConvId, chatTargetUser?.id || null);
+    }
+  }, [activeTab, activeConvId, chatTargetUser?.id, markAdminChatRead]);
+
+  useEffect(() => {
+    const ids = new Set(profiles.filter((p) => p.role === 'admin').map((p) => p.id));
+    if (currentAdmin?.id) ids.add(currentAdmin.id);
+    adminIdsRef.current = ids;
+  }, [profiles, currentAdmin?.id]);
+
+  const markAdminChatRead = useCallback(async (convId, targetUserId) => {
+    if (!supabase || (!convId && !targetUserId)) return;
+
+    setAdminInboxMap((prev) => {
+      const key = targetUserId || Object.keys(prev).find((k) => prev[k]?.conversationId === convId);
+      if (!key || !prev[key] || prev[key].unreadCount === 0) return prev;
+      return {
+        ...prev,
+        [key]: { ...prev[key], unreadCount: 0 },
+      };
+    });
+
+    window.dispatchEvent(
+      new CustomEvent('loopa:notifications-sync', {
+        detail: { conversationId: convId || null, senderId: targetUserId || null },
+      })
+    );
+
+    await supabase.rpc('admin_mark_conversation_read', {
+      p_conversation_id: convId || null,
+      p_user_id: targetUserId || null,
+    });
+  }, []);
+
+  const loadAdminChatInbox = useCallback(async () => {
+    if (!supabase || !currentAdmin?.id) return;
+    const { data, error } = await supabase.rpc('get_admin_chat_inbox');
+    if (!error && Array.isArray(data)) {
+      const nextMap = {};
+      for (const row of data) {
+        if (!row?.user_id) continue;
+        const isCurrentlyOpen =
+          activeChatRef.current.activeTab === 'chat' &&
+          ((row.conversation_id && activeChatRef.current.activeConvId === row.conversation_id) ||
+            activeChatRef.current.chatTargetUserId === row.user_id);
+
+        nextMap[row.user_id] = {
+          conversationId: row.conversation_id,
+          userId: row.user_id,
+          lastMessageContent: row.last_message_content || '',
+          lastMessageSenderId: row.last_message_sender_id || null,
+          lastMessageAt: row.last_message_at || null,
+          unreadCount: isCurrentlyOpen ? 0 : Number(row.unread_count || 0),
+        };
+      }
+      setAdminInboxMap(nextMap);
+    }
+  }, [currentAdmin?.id]);
 
   const logAudit = useCallback(
     async (action, targetType, targetId, details = {}) => {
@@ -166,7 +242,8 @@ export function AdminDashboardPage() {
     setLegacyReports(legRes.data || []);
     setAuditLogs(audRes.data || []);
     setPendingAppealsCount(Array.isArray(appRes?.data) ? appRes.data.length : 0);
-  }, []);
+    await loadAdminChatInbox();
+  }, [loadAdminChatInbox]);
 
   useEffect(() => {
     loadAll();
@@ -183,6 +260,78 @@ export function AdminDashboardPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_audit_logs' }, loadAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, loadAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'suspension_appeals' }, loadAll)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversations' }, () => {
+        loadAdminChatInbox();
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversations' }, () => {
+        loadAdminChatInbox();
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, async (payload) => {
+        const incoming = payload.new;
+        if (!incoming || incoming.is_blocked) return;
+
+        const senderIsAdmin = adminIdsRef.current.has(incoming.sender_id);
+        const receiverIsAdmin = adminIdsRef.current.has(incoming.receiver_id);
+
+        if (!senderIsAdmin && !receiverIsAdmin && !incoming.is_admin_message) {
+          return;
+        }
+
+        const otherUserId = senderIsAdmin ? incoming.receiver_id : incoming.sender_id;
+        if (!otherUserId || adminIdsRef.current.has(otherUserId)) return;
+
+        const isFromUser = !senderIsAdmin;
+        const isCurrentlyOpen =
+          activeChatRef.current.activeTab === 'chat' &&
+          ((incoming.conversation_id && activeChatRef.current.activeConvId === incoming.conversation_id) ||
+            activeChatRef.current.chatTargetUserId === otherUserId);
+
+        setAdminInboxMap((prev) => {
+          const existing = prev[otherUserId] || {};
+          const nextUnread = isFromUser
+            ? isCurrentlyOpen
+              ? 0
+              : Number(existing.unreadCount || 0) + 1
+            : Number(existing.unreadCount || 0);
+
+          return {
+            ...prev,
+            [otherUserId]: {
+              conversationId: incoming.conversation_id || existing.conversationId || null,
+              userId: otherUserId,
+              lastMessageContent: incoming.content || '',
+              lastMessageSenderId: incoming.sender_id,
+              lastMessageAt: incoming.created_at || new Date().toISOString(),
+              unreadCount: nextUnread,
+            },
+          };
+        });
+
+        if (isFromUser && isCurrentlyOpen) {
+          markAdminChatRead(incoming.conversation_id, otherUserId);
+        }
+
+        // If sender profile isn't in local profiles state yet, fetch it so the row renders immediately
+        setProfiles((prevProfiles) => {
+          if (prevProfiles.some((p) => p.id === otherUserId)) return prevProfiles;
+          supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', otherUserId)
+            .maybeSingle()
+            .then(({ data: newProf }) => {
+              if (newProf?.id) {
+                setProfiles((curr) => (curr.some((p) => p.id === newProf.id) ? curr : [newProf, ...curr]));
+              }
+            });
+          return prevProfiles;
+        });
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (payload) => {
+        if (payload.new?.admin_is_read) {
+          loadAdminChatInbox();
+        }
+      })
       .subscribe();
 
     const onFocusOrVisible = () => {
@@ -201,30 +350,101 @@ export function AdminDashboardPage() {
       document.removeEventListener('visibilitychange', onFocusOrVisible);
       clearInterval(pollInterval);
     };
-  }, [loadAll]);
+  }, [loadAll, loadAdminChatInbox, markAdminChatRead]);
 
-  const openStealthChatWithUser = async (targetProfile) => {
-    if (!supabase || !targetProfile?.id || openingChat) return;
-    setOpeningChat(true);
-    const { data: convId, error } = await supabase.rpc('get_or_create_conversation', {
-      p_other_user_id: targetProfile.id,
-      p_booking_id: null,
-      p_is_admin_thread: true,
-    });
-    setOpeningChat(false);
-    if (error || !convId) {
-      addToast({
-        title: tr('Could not open chat', 'Impossible d’ouvrir la discussion', 'تعذر فتح المحادثة'),
-        description: error?.message || '',
-        type: 'error',
-      });
-      return;
+  const openStealthChatWithUser = useCallback(
+    async (targetProfile, knownConvId = null) => {
+      if (!supabase || !targetProfile?.id || openingChat) return;
+
+      let convId = knownConvId || adminInboxMap[targetProfile.id]?.conversationId || null;
+      if (!convId) {
+        setOpeningChat(true);
+        const { data: createdConvId, error } = await supabase.rpc('get_or_create_conversation', {
+          p_other_user_id: targetProfile.id,
+          p_booking_id: null,
+          p_is_admin_thread: true,
+        });
+        setOpeningChat(false);
+        if (error || !createdConvId) {
+          addToast({
+            title: tr('Could not open chat', 'Impossible d’ouvrir la discussion', 'تعذر فتح المحادثة'),
+            description: error?.message || '',
+            type: 'error',
+          });
+          return;
+        }
+        convId = createdConvId;
+        await logAudit('admin_chat_start', 'conversation', convId, { user_email: targetProfile.email });
+      }
+
+      setChatTargetUser(targetProfile);
+      setActiveConvId(convId);
+      setActiveTab('chat');
+      await markAdminChatRead(convId, targetProfile.id);
+    },
+    [openingChat, adminInboxMap, addToast, tr, logAudit, markAdminChatRead]
+  );
+
+  // Deep-link support from Admin Notification Bell / Toast clicks (?tab=chat&user=...&conv=...)
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    const userParam = searchParams.get('user');
+    const convParam = searchParams.get('conv');
+    if (tabParam) {
+      setActiveTab(tabParam);
     }
-    setChatTargetUser(targetProfile);
-    setActiveConvId(convId);
-    setActiveTab('chat');
-    await logAudit('admin_chat_start', 'conversation', convId, { user_email: targetProfile.email });
-  };
+    if (tabParam !== 'chat' || (!userParam && !convParam)) return;
+
+    const linkKey = `${tabParam}:${userParam || ''}:${convParam || ''}`;
+    if (handledDeepLinkRef.current === linkKey) return;
+
+    const resolvedUserId =
+      userParam ||
+      Object.values(adminInboxMap).find((e) => e.conversationId === convParam)?.userId ||
+      '';
+    if (!resolvedUserId) return;
+
+    const matchedProfile = profiles.find((p) => p.id === resolvedUserId);
+    if (matchedProfile) {
+      handledDeepLinkRef.current = linkKey;
+      openStealthChatWithUser(matchedProfile, convParam || null);
+    } else if (supabase) {
+      supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', resolvedUserId)
+        .maybeSingle()
+        .then(({ data: fetchedProf }) => {
+          if (fetchedProf?.id) {
+            handledDeepLinkRef.current = linkKey;
+            setProfiles((prev) => (prev.some((p) => p.id === fetchedProf.id) ? prev : [fetchedProf, ...prev]));
+            openStealthChatWithUser(fetchedProf, convParam || null);
+          }
+        });
+    }
+  }, [searchParams, profiles, adminInboxMap, openStealthChatWithUser]);
+
+  useEffect(() => {
+    const onOpenAdminChat = (e) => {
+      const { userId, conversationId } = e.detail || {};
+      if (!userId && !conversationId) return;
+      setActiveTab('chat');
+      const resolvedUserId =
+        userId || Object.values(adminInboxMap).find((item) => item.conversationId === conversationId)?.userId;
+      const targetProf = resolvedUserId ? profiles.find((p) => p.id === resolvedUserId) : null;
+      if (targetProf) {
+        openStealthChatWithUser(targetProf, conversationId || null);
+      } else if (resolvedUserId) {
+        setSearchParams({
+          tab: 'chat',
+          user: resolvedUserId,
+          ...(conversationId ? { conv: conversationId } : {}),
+        });
+      }
+    };
+    window.addEventListener('loopa:open-admin-chat', onOpenAdminChat);
+    return () => window.removeEventListener('loopa:open-admin-chat', onOpenAdminChat);
+  }, [profiles, adminInboxMap, openStealthChatWithUser, setSearchParams]);
 
   const handleKycDecision = async (targetProfile, approve, rejectionReason = '') => {
     if (!supabase || kycBusy) return;
@@ -729,12 +949,45 @@ export function AdminDashboardPage() {
   const beforeUrl = selectedDisputeLogs.find((l) => l.stage === 'before')?.photo_url || '';
   const afterUrl = selectedDisputeLogs.find((l) => l.stage === 'after')?.photo_url || '';
 
-  const chatSelectableUsers = profiles.filter((p) => {
-    if (p.id === currentAdmin?.id) return false;
-    if (!chatUserSearch.trim()) return true;
-    const q = chatUserSearch.toLowerCase();
-    return `${p.full_name} ${p.email} ${p.city}`.toLowerCase().includes(q);
-  });
+  const chatThreads = useMemo(() => {
+    const q = chatUserSearch.trim().toLowerCase();
+    const list = profiles
+      .filter((p) => p.id !== currentAdmin?.id && p.role !== 'admin')
+      .map((u) => {
+        const meta = adminInboxMap[u.id] || null;
+        return {
+          user: u,
+          conversationId: meta?.conversationId || null,
+          lastMessageContent: meta?.lastMessageContent || '',
+          lastMessageSenderId: meta?.lastMessageSenderId || null,
+          lastMessageAt: meta?.lastMessageAt || null,
+          unreadCount: Number(meta?.unreadCount || 0),
+        };
+      })
+      .filter((entry) => {
+        if (!q) return true;
+        const { user: u, lastMessageContent } = entry;
+        return `${u.full_name || ''} ${u.business_name || ''} ${u.email || ''} ${u.city || ''} ${lastMessageContent || ''}`
+          .toLowerCase()
+          .includes(q);
+      });
+
+    list.sort((a, b) => {
+      const aTs = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : 0;
+      const bTs = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0;
+      if (aTs !== bTs) return bTs - aTs;
+      const aCreated = a.user?.created_at ? new Date(a.user.created_at).getTime() : 0;
+      const bCreated = b.user?.created_at ? new Date(b.user.created_at).getTime() : 0;
+      return bCreated - aCreated;
+    });
+
+    return list;
+  }, [profiles, currentAdmin?.id, adminInboxMap, chatUserSearch]);
+
+  const totalUnreadChatCount = useMemo(
+    () => Object.values(adminInboxMap).reduce((sum, entry) => sum + Number(entry?.unreadCount || 0), 0),
+    [adminInboxMap]
+  );
 
   const getKycStatusLabel = (status) => {
     const normalized = String(status || 'unverified').toLowerCase();
@@ -756,7 +1009,13 @@ export function AdminDashboardPage() {
     { id: 'catalog', label: tr('Items & Bookings', 'Annonces & Résas', 'الإعلانات والحجوزات'), icon: Package, badge: activeBookingsCount },
     { id: 'moderation', label: tr('Reports & Disputes', 'Signalements & Litiges', 'البلاغات والنزاعات'), icon: Flag, badge: openModerationCount },
     { id: 'chat-moderation', label: tr('Chat Security & Appeals', 'Sécurité Chat & Recours', 'أمان المحادثات والاعتراضات'), icon: ShieldAlert, badge: pendingAppealsCount },
-    { id: 'chat', label: tr('Support Chat', 'Chat Direct', 'المحادثة المباشرة'), icon: MessageSquare, badge: 0 },
+    {
+      id: 'chat',
+      label: tr('Support Chat', 'Chat Direct', 'المحادثة المباشرة'),
+      icon: MessageSquare,
+      badge: totalUnreadChatCount,
+      alertDot: totalUnreadChatCount > 0,
+    },
     { id: 'audit', label: tr('Audit Log', 'Journal d’Audit', 'سجل الرقابة'), icon: ClipboardList, badge: 0 },
     { id: 'settings', label: tr('Settings', 'Paramètres', 'الإعدادات'), icon: Settings, badge: 0, alertDot: maintenanceMode },
   ];
@@ -1589,27 +1848,91 @@ export function AdminDashboardPage() {
             </div>
 
             <div className="space-y-1.5 max-h-[420px] overflow-y-auto pe-1 no-scrollbar">
-              {chatSelectableUsers.map((u) => {
-                const selected = chatTargetUser?.id === u.id;
-                return (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => openStealthChatWithUser(u)}
-                    className={`w-full rounded-2xl p-2.5 text-start border transition-colors flex items-center gap-2.5 ${
-                      selected
-                        ? 'border-[#E84393] bg-[#E84393]/10'
-                        : 'border-slate-200/70 dark:border-white/10 hover:bg-slate-100/70 dark:hover:bg-white/5'
-                    }`}
-                  >
-                    <UserAvatarThumb profile={u} />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold text-xs text-slate-900 dark:text-white truncate">{u.full_name || u.email}</p>
-                      <p className="text-[10px] font-mono text-slate-400 truncate">{u.email}</p>
-                    </div>
-                  </button>
-                );
-              })}
+              {chatThreads.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-8">
+                  {tr('No matching conversations.', 'Aucune conversation trouvée.', 'لا توجد محادثات مطابقة.')}
+                </p>
+              ) : (
+                chatThreads.map((entry) => {
+                  const u = entry.user;
+                  const selected = chatTargetUser?.id === u.id;
+                  const hasUnread = entry.unreadCount > 0;
+                  const displayName =
+                    u.full_name?.trim() || u.business_name?.trim() || u.email?.split('@')[0] || u.email;
+                  const previewBody = formatChatPreviewText(entry.lastMessageContent, tr);
+                  const sentByAdmin =
+                    entry.lastMessageSenderId && adminIdsRef.current.has(entry.lastMessageSenderId);
+                  const previewLine = previewBody
+                    ? sentByAdmin
+                      ? `${tr('You:', 'Vous :', 'أنت:')} ${previewBody}`
+                      : previewBody
+                    : u.email;
+                  const relTime = formatShortRelativeTime(entry.lastMessageAt, lang, tr);
+
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => openStealthChatWithUser(u, entry.conversationId)}
+                      className={`w-full rounded-2xl p-2.5 text-start border transition-colors flex items-center gap-2.5 ${
+                        selected
+                          ? 'border-[#E84393] bg-[#E84393]/10'
+                          : hasUnread
+                            ? 'border-[#E84393]/40 bg-[#E84393]/[0.06] hover:bg-[#E84393]/10'
+                            : 'border-slate-200/70 dark:border-white/10 hover:bg-slate-100/70 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <div className="relative shrink-0">
+                        <UserAvatarThumb profile={u} />
+                        {hasUnread && (
+                          <span
+                            aria-label="Unread message"
+                            className="absolute -top-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-[#E84393] ring-2 ring-white dark:ring-[#12151F]"
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p
+                            className={`text-xs text-slate-900 dark:text-white truncate ${
+                              hasUnread ? 'font-extrabold' : 'font-bold'
+                            }`}
+                          >
+                            {displayName}
+                          </p>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {relTime && (
+                              <span
+                                className={`text-[10px] font-mono ${
+                                  hasUnread ? 'text-[#E84393] font-bold' : 'text-slate-400'
+                                }`}
+                              >
+                                {relTime}
+                              </span>
+                            )}
+                            {hasUnread && (
+                              <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#E84393] text-[10px] font-mono font-bold text-white inline-flex items-center justify-center">
+                                {entry.unreadCount > 99 ? '99+' : entry.unreadCount}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <p
+                          className={`text-[11px] truncate mt-0.5 ${
+                            hasUnread
+                              ? 'font-semibold text-slate-800 dark:text-slate-100'
+                              : previewBody
+                                ? 'text-slate-500 dark:text-slate-400'
+                                : 'font-mono text-[10px] text-slate-400'
+                          }`}
+                        >
+                          {previewLine}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
             </div>
           </SpotlightCard>
 

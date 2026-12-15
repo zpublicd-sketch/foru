@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { fetchPublicProfilesMap, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
+import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
+import { formatNotificationDisplay } from '../utils/notificationHelpers';
 
 const SYNC_EVENT = 'loopa:notifications-sync';
 
@@ -8,6 +11,8 @@ export function useNotifications(userId, scope = 'default') {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const { addToast } = useToast();
+  const { tr } = useLanguage();
+  const { isAdmin } = useAuth();
   const instanceIdRef = useRef(Math.random().toString(36).slice(2, 8));
 
   const fetchNotifications = useCallback(async () => {
@@ -35,15 +40,48 @@ export function useNotifications(userId, scope = 'default') {
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
-        (payload) => {
+        async (payload) => {
+          let row = payload.new;
+          // Ensure sender profile metadata is populated for incoming chat notifications
+          if (row?.type === 'chat' && row?.payload?.sender_id && !row?.payload?.sender_name) {
+            const profMap = await fetchPublicProfilesMap([row.payload.sender_id]);
+            const prof = profMap[row.payload.sender_id];
+            if (prof) {
+              row = {
+                ...row,
+                payload: {
+                  ...row.payload,
+                  sender_name: prof.full_name || prof.business_name || row.payload.sender_name,
+                  sender_avatar_url: prof.avatar_url || row.payload.sender_avatar_url || '',
+                },
+              };
+            }
+          }
+
           setNotifications((prev) =>
-            prev.some((n) => n.id === payload.new.id) ? prev : [payload.new, ...prev]
+            prev.some((n) => n.id === row.id) ? prev : [row, ...prev]
           );
           if (scope === 'navbar') {
+            const formatted = formatNotificationDisplay(row, tr, { isAdmin });
             addToast({
-              title: payload.new.title,
-              description: payload.new.message || payload.new.body,
+              title: formatted.title,
+              description: formatted.body,
               type: 'realtime',
+              avatarUrl: formatted.isChat ? formatted.senderAvatarUrl : '',
+              avatarName: formatted.isChat ? formatted.senderName : '',
+              onClick: () => {
+                window.dispatchEvent(new CustomEvent('loopa:navigate', { detail: formatted.targetUrl }));
+                if (isAdmin && formatted.isChat) {
+                  window.dispatchEvent(
+                    new CustomEvent('loopa:open-admin-chat', {
+                      detail: {
+                        userId: formatted.senderId,
+                        conversationId: formatted.conversationId,
+                      },
+                    })
+                  );
+                }
+              },
             });
           }
         }
@@ -66,6 +104,20 @@ export function useNotifications(userId, scope = 'default') {
         setNotifications((prev) =>
           prev.map((n) => (n.id === e.detail.id ? { ...n, is_read: true } : n))
         );
+      } else if (e.detail?.conversationId || e.detail?.senderId) {
+        setNotifications((prev) =>
+          prev.map((n) => {
+            if (n.type !== 'chat') return n;
+            const p = n.payload || {};
+            if (
+              (e.detail.conversationId && p.conversation_id === e.detail.conversationId) ||
+              (e.detail.senderId && p.sender_id === e.detail.senderId)
+            ) {
+              return { ...n, is_read: true };
+            }
+            return n;
+          })
+        );
       } else {
         fetchNotifications();
       }
@@ -76,7 +128,7 @@ export function useNotifications(userId, scope = 'default') {
       window.removeEventListener(SYNC_EVENT, onLocalSync);
       supabase.removeChannel(channel);
     };
-  }, [userId, scope, fetchNotifications, addToast]);
+  }, [userId, scope, fetchNotifications, addToast, tr, isAdmin]);
 
   const markAllRead = useCallback(async () => {
     if (!supabase || !userId) return;

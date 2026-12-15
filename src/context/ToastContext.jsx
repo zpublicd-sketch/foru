@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useRef, useState } from 
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Info, Sparkles, X } from 'lucide-react';
 import { useLanguage } from './LanguageContext';
+import { UserAvatar } from '../components/ui/UserAvatar';
 
 const ToastContext = createContext(null);
 
@@ -20,7 +21,7 @@ export function ToastProvider({ children }) {
   }, []);
 
   const addToast = useCallback(
-    ({ title, description = '', type = 'info', duration = 3600 }) => {
+    ({ title, description = '', type = 'info', duration = 3600, avatarUrl = '', avatarName = '', onClick = null }) => {
       const key = `${type}::${title}::${description}`;
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -58,7 +59,7 @@ export function ToastProvider({ children }) {
             setTimeout(() => dismissToast(id), duration)
           );
         }
-        return [...trimmed, { id, key, title, description, type, count: 1 }];
+        return [...trimmed, { id, key, title, description, type, count: 1, avatarUrl, avatarName, onClick }];
       });
 
       return id;
@@ -106,11 +107,29 @@ export function ToastProvider({ children }) {
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 exit={{ opacity: 0, x: isRtl ? 16 : -16, scale: 0.94 }}
                 transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                className={`pointer-events-auto max-w-sm w-full sm:w-auto min-w-[260px] rounded-2xl bg-white/95 dark:bg-[#141822]/95 backdrop-blur-2xl shadow-[0_14px_40px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.5)] border ${borderTone} px-3.5 py-2.5 flex items-center gap-2.5 text-start`}
+                className={`pointer-events-auto max-w-sm w-full sm:w-auto min-w-[260px] rounded-2xl bg-white/95 dark:bg-[#141822]/95 backdrop-blur-2xl shadow-[0_14px_40px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.5)] border ${borderTone} px-3.5 py-2.5 flex items-center gap-2.5 text-start ${toast.onClick ? 'cursor-pointer hover:border-[#E84393]/60' : ''}`}
+                onClick={
+                  toast.onClick
+                    ? () => {
+                        toast.onClick();
+                        dismissToast(toast.id);
+                      }
+                    : undefined
+                }
               >
-                <span className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${iconBg}`}>
-                  <Icon className="w-4 h-4" />
-                </span>
+                {toast.avatarName ? (
+                  <UserAvatar
+                    src={toast.avatarUrl}
+                    name={toast.avatarName}
+                    sizeClass="w-8 h-8"
+                    textClass="font-bold text-[11px]"
+                    imgClassName="border border-white/20"
+                  />
+                ) : (
+                  <span className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${iconBg}`}>
+                    <Icon className="w-4 h-4" />
+                  </span>
+                )}
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
@@ -132,7 +151,10 @@ export function ToastProvider({ children }) {
 
                 <button
                   type="button"
-                  onClick={() => dismissToast(toast.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    dismissToast(toast.id);
+                  }}
                   className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 transition-colors shrink-0"
                   aria-label="Close notification"
                 >

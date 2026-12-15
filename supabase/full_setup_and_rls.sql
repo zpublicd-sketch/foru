@@ -153,6 +153,8 @@ CREATE TABLE IF NOT EXISTS public.conversations (
   participant_b UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   is_admin_thread BOOLEAN NOT NULL DEFAULT FALSE,
   last_message_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_message_content TEXT NOT NULL DEFAULT '',
+  last_message_sender_id UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -167,16 +169,22 @@ CREATE TABLE IF NOT EXISTS public.messages (
   attachment_url TEXT DEFAULT '',
   is_read BOOLEAN NOT NULL DEFAULT FALSE,
   read_at TIMESTAMPTZ,
+  admin_is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  admin_read_at TIMESTAMPTZ,
   is_admin_message BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Upgrade pre-existing messages table safely
+-- Upgrade pre-existing messages & conversations tables safely
+ALTER TABLE public.conversations ADD COLUMN IF NOT EXISTS last_message_content TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.conversations ADD COLUMN IF NOT EXISTS last_message_sender_id UUID;
 ALTER TABLE public.messages ALTER COLUMN booking_id DROP NOT NULL;
 ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS conversation_id UUID REFERENCES public.conversations(id) ON DELETE CASCADE;
 ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS attachment_url TEXT DEFAULT '';
 ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS admin_is_read BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS admin_read_at TIMESTAMPTZ;
 ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS is_admin_message BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE public.messages DROP CONSTRAINT IF EXISTS messages_message_type_check;
 ALTER TABLE public.messages
@@ -432,8 +440,23 @@ BEGIN
     NEW.read_at := NULL;
   END IF;
 
-  IF TG_OP = 'INSERT' AND NEW.conversation_id IS NOT NULL THEN
-    UPDATE public.conversations SET last_message_at = NOW() WHERE id = NEW.conversation_id;
+  IF TG_OP = 'INSERT' THEN
+    IF v_sender_admin THEN
+      NEW.admin_is_read := TRUE;
+      NEW.admin_read_at := COALESCE(NEW.admin_read_at, NOW());
+    END IF;
+
+    IF NEW.conversation_id IS NOT NULL THEN
+      UPDATE public.conversations
+      SET
+        last_message_at = COALESCE(NEW.created_at, NOW()),
+        last_message_content = CASE
+          WHEN left(NEW.content, 5) = '[IMG]' THEN '[IMG]'
+          ELSE left(trim(NEW.content), 200)
+        END,
+        last_message_sender_id = NEW.sender_id
+      WHERE id = NEW.conversation_id;
+    END IF;
   END IF;
 
   RETURN NEW;
@@ -491,7 +514,7 @@ CREATE TRIGGER trg_reviews_sync_rating
   AFTER INSERT OR UPDATE OR DELETE ON public.reviews
   FOR EACH ROW EXECUTE FUNCTION public.sync_profile_rating_avg();
 
--- Notify receiver on direct / admin / booking message insert cleanly
+-- Notify receiver on direct / admin / booking message insert cleanly (sender-aware & deep-linked)
 CREATE OR REPLACE FUNCTION public.notify_on_message_insert()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -499,25 +522,94 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_sender_name TEXT;
+  v_sender_full_name TEXT := '';
+  v_sender_business_name TEXT := '';
+  v_sender_email TEXT := '';
+  v_sender_avatar TEXT := '';
+  v_sender_role TEXT := 'user';
+  v_receiver_role TEXT := 'user';
+  v_sender_is_admin BOOLEAN := FALSE;
+  v_receiver_is_admin BOOLEAN := FALSE;
+  v_sender_name TEXT := 'LOOPA Member';
+  v_preview TEXT := '';
+  v_title TEXT := '';
+  v_target_url TEXT := '/dashboard?tab=messages';
 BEGIN
   IF NEW.receiver_id IS NOT NULL AND NEW.receiver_id <> NEW.sender_id THEN
-    SELECT COALESCE(NULLIF(full_name, ''), CASE WHEN role = 'admin' THEN 'LOOPA Support' ELSE 'LOOPA Member' END)
-    INTO v_sender_name
+    SELECT
+      COALESCE(full_name, ''),
+      COALESCE(business_name, ''),
+      COALESCE(email, ''),
+      COALESCE(avatar_url, ''),
+      COALESCE(role, 'user')
+    INTO
+      v_sender_full_name,
+      v_sender_business_name,
+      v_sender_email,
+      v_sender_avatar,
+      v_sender_role
     FROM public.profiles
     WHERE id = NEW.sender_id;
 
+    SELECT COALESCE(role, 'user')
+    INTO v_receiver_role
+    FROM public.profiles
+    WHERE id = NEW.receiver_id;
+
+    v_sender_is_admin := (v_sender_role = 'admin');
+    v_receiver_is_admin := (v_receiver_role = 'admin');
+
+    IF v_sender_is_admin THEN
+      v_sender_name := 'LOOPA Support';
+      v_title := 'Message from LOOPA Support';
+    ELSE
+      v_sender_name := COALESCE(
+        NULLIF(trim(v_sender_full_name), ''),
+        NULLIF(trim(v_sender_business_name), ''),
+        NULLIF(split_part(trim(v_sender_email), '@', 1), ''),
+        'LOOPA Member'
+      );
+      v_title := format('%s sent you a message', v_sender_name);
+    END IF;
+
+    v_preview := CASE
+      WHEN left(COALESCE(NEW.content, ''), 5) = '[IMG]' THEN 'Sent an image attachment'
+      ELSE left(trim(COALESCE(NEW.content, '')), 120)
+    END;
+
+    IF v_receiver_is_admin THEN
+      v_target_url := format(
+        '/admin?tab=chat&user=%s%s',
+        NEW.sender_id,
+        CASE WHEN NEW.conversation_id IS NOT NULL THEN format('&conv=%s', NEW.conversation_id) ELSE '' END
+      );
+    ELSE
+      v_target_url := format(
+        '/dashboard?tab=messages%s',
+        CASE WHEN NEW.conversation_id IS NOT NULL THEN format('&conv=%s', NEW.conversation_id) ELSE '' END
+      );
+    END IF;
+
     BEGIN
-      INSERT INTO public.notifications (user_id, title, body, type, link)
+      INSERT INTO public.notifications (user_id, title, body, message, type, link, action_url, payload)
       VALUES (
         NEW.receiver_id,
-        CASE WHEN NEW.is_admin_message THEN 'Message from LOOPA Support' ELSE format('New Message from %s', COALESCE(v_sender_name, 'LOOPA')) END,
-        CASE WHEN left(NEW.content, 5) = '[IMG]' THEN 'Sent an image attachment' ELSE left(NEW.content, 120) END,
+        v_title,
+        v_preview,
+        v_preview,
         'chat',
-        CASE
-          WHEN EXISTS (SELECT 1 FROM public.profiles WHERE id = NEW.receiver_id AND role = 'admin') THEN '/admin'
-          ELSE '/dashboard?tab=messages'
-        END
+        v_target_url,
+        v_target_url,
+        jsonb_build_object(
+          'sender_id', NEW.sender_id,
+          'sender_name', v_sender_name,
+          'sender_avatar_url', v_sender_avatar,
+          'conversation_id', NEW.conversation_id,
+          'booking_id', NEW.booking_id,
+          'message_id', NEW.id,
+          'message_preview', v_preview,
+          'is_sender_admin', v_sender_is_admin
+        )
       );
     EXCEPTION WHEN OTHERS THEN
       NULL;
