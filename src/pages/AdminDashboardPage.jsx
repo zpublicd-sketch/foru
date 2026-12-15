@@ -385,14 +385,28 @@ export function AdminDashboardPage() {
     [openingChat, adminInboxMap, addToast, tr, logAudit, markAdminChatRead]
   );
 
+  const handleSelectTab = useCallback(
+    (nextTab) => {
+      setActiveTab(nextTab);
+      setSearchParams(nextTab === 'overview' ? {} : { tab: nextTab }, { replace: true });
+    },
+    [setSearchParams]
+  );
+
+  // Sync activeTab ONLY when the URL query string itself changes (never on background data refreshes)
+  const searchParamsKey = searchParams.toString();
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParamsKey, searchParams]);
+
   // Deep-link support from Admin Notification Bell / Toast clicks (?tab=chat&user=...&conv=...)
   useEffect(() => {
     const tabParam = searchParams.get('tab');
     const userParam = searchParams.get('user');
     const convParam = searchParams.get('conv');
-    if (tabParam) {
-      setActiveTab(tabParam);
-    }
     if (tabParam !== 'chat' || (!userParam && !convParam)) return;
 
     const linkKey = `${tabParam}:${userParam || ''}:${convParam || ''}`;
@@ -408,6 +422,7 @@ export function AdminDashboardPage() {
     if (matchedProfile) {
       handledDeepLinkRef.current = linkKey;
       openStealthChatWithUser(matchedProfile, convParam || null);
+      setSearchParams({ tab: 'chat' }, { replace: true });
     } else if (supabase) {
       supabase
         .from('profiles')
@@ -419,10 +434,11 @@ export function AdminDashboardPage() {
             handledDeepLinkRef.current = linkKey;
             setProfiles((prev) => (prev.some((p) => p.id === fetchedProf.id) ? prev : [fetchedProf, ...prev]));
             openStealthChatWithUser(fetchedProf, convParam || null);
+            setSearchParams({ tab: 'chat' }, { replace: true });
           }
         });
     }
-  }, [searchParams, profiles, adminInboxMap, openStealthChatWithUser]);
+  }, [searchParamsKey, searchParams, profiles, adminInboxMap, openStealthChatWithUser, setSearchParams]);
 
   useEffect(() => {
     const onOpenAdminChat = (e) => {
@@ -1081,7 +1097,7 @@ export function AdminDashboardPage() {
               <button
                 key={tb.id}
                 type="button"
-                onClick={() => setActiveTab(tb.id)}
+                onClick={() => handleSelectTab(tb.id)}
                 className={`relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
                   active ? 'text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
@@ -1119,7 +1135,7 @@ export function AdminDashboardPage() {
       {activeTab === 'overview' && (
         <div className="space-y-6">
           <MaintenanceStatusStrip
-            onManageSettings={() => setActiveTab('settings')}
+            onManageSettings={() => handleSelectTab('settings')}
             onAfterChange={loadAll}
           />
 
@@ -1188,7 +1204,7 @@ export function AdminDashboardPage() {
               </h2>
               <button
                 type="button"
-                onClick={() => setActiveTab('moderation')}
+                onClick={() => handleSelectTab('moderation')}
                 className="text-xs font-semibold text-[#E84393] hover:underline"
               >
                 {tr('Open Full Moderation →', 'Ouvrir Modération →', 'فتح مركز البلاغات ←')}
