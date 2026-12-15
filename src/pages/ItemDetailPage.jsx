@@ -607,21 +607,11 @@ export function ItemDetailPage() {
 
   const handleShareItem = async () => {
     if (!item?.id) return;
-    const price = Math.round(Number(item.daily_price_mad || 0));
-    const canonicalUrl = `https://loopa-loop-it.vercel.app/items/${item.id}`;
-    const shareText = tr(
-      `Check out "${item.title}" (${price} MAD/day) on LOOPA:`,
-      `Découvrez "${item.title}" (${price} MAD/jour) sur LOOPA :`,
-      `اكتشف "${item.title}" (${price} درهم/يوم) على LOOPA:`
-    );
+    const shareUrl = `${window.location.origin}/items/${item.id}`;
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
-        await navigator.share({
-          title: `${item.title} — ${price} MAD/day | LOOPA`,
-          text: shareText,
-          url: canonicalUrl,
-        });
+        await navigator.share({ url: shareUrl });
         return;
       } catch (err) {
         if (err?.name === 'AbortError') return;
@@ -629,10 +619,14 @@ export function ItemDetailPage() {
     }
 
     try {
-      await navigator.clipboard?.writeText(`${shareText} ${canonicalUrl}`);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        throw new Error('Clipboard unavailable');
+      }
       addToast({
         title: tr('Share link copied!', 'Lien de partage copié !', 'تم نسخ رابط المشاركة!'),
-        description: canonicalUrl,
+        description: shareUrl,
         type: 'success',
       });
     } catch {

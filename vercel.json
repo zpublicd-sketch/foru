@@ -6,7 +6,18 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|Discordbot|TelegramBot|LinkedInBot|Slackbot|SkypeUriPreview|Pinterest|Applebot|Embedly|vkShare|W3C_Validator|Googlebot).*"
+          "value": ".*(WhatsApp|whatsapp|facebookexternalhit|Facebot|Meta-ExternalAgent|meta-externalagent|meta-externalfetcher|Meta-ExternalFetcher|Twitterbot|Discordbot|TelegramBot|LinkedInBot|Slackbot|Slack-ImgProxy|SkypeUriPreview|Pinterest|Applebot|Embedly|vkShare|W3C_Validator|Googlebot|bingbot|redditbot|Snapchat).*"
+        }
+      ],
+      "destination": "/api/og-item?id=:id"
+    },
+    {
+      "source": "/items/:id/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|whatsapp|facebookexternalhit|Facebot|Meta-ExternalAgent|meta-externalagent|meta-externalfetcher|Meta-ExternalFetcher|Twitterbot|Discordbot|TelegramBot|LinkedInBot|Slackbot|Slack-ImgProxy|SkypeUriPreview|Pinterest|Applebot|Embedly|vkShare|W3C_Validator|Googlebot|bingbot|redditbot|Snapchat).*"
         }
       ],
       "destination": "/api/og-item?id=:id"

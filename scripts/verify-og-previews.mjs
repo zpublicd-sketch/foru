@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildOgHtml, escapeHtml, resolveWhatsappSafeImageUrl } from '../api/og-item.js';
+import handler, { buildOgHtml, escapeHtml, resolveWhatsappSafeImageMeta, resolveWhatsappSafeImageUrl } from '../api/og-item.js';
 
 const root = process.cwd();
 const failures = [];
@@ -63,7 +63,7 @@ const botRewriteIdx = vercelJson.rewrites.findIndex(
 const spaFallbackIdx = vercelJson.rewrites.findIndex((r) => r.source === '/(.*)' && r.destination === '/index.html');
 assert(botRewriteIdx === 0 && spaFallbackIdx > botRewriteIdx, 'vercel.json places /items/:id bot rewrite before /(.*) SPA fallback');
 const uaRegexStr = vercelJson.rewrites[botRewriteIdx]?.has?.[0]?.value || '';
-for (const crawler of ['WhatsApp', 'facebookexternalhit', 'Twitterbot', 'Discordbot', 'TelegramBot', 'LinkedInBot']) {
+for (const crawler of ['WhatsApp', 'facebookexternalhit', 'Meta-ExternalAgent', 'meta-externalfetcher', 'Twitterbot', 'Discordbot', 'TelegramBot', 'LinkedInBot']) {
   assert(uaRegexStr.includes(crawler), `vercel.json user-agent matcher includes ${crawler}`);
 }
 
@@ -99,10 +99,69 @@ assert(fallbackHtml.includes('https://loopa-loop-it.vercel.app/og-cover.jpg?v=2'
 assert((await resolveWhatsappSafeImageUrl('http://insecure.example.com/a.jpg')) === 'https://loopa-loop-it.vercel.app/og-cover.jpg?v=2', 'Rejects non-HTTPS image URLs');
 assert((await resolveWhatsappSafeImageUrl('https://loopa.ma/logo.svg')) === 'https://loopa-loop-it.vercel.app/og-cover.jpg?v=2', 'Rejects SVG image URLs');
 
-// 5. Verify ItemDetailPage.jsx browser title & canonical Share UX
+// 5. Verify ItemDetailPage.jsx browser title & clean Share UX (URL only, no prepended text)
 const detailSrc = fs.readFileSync(path.join(root, 'src/pages/ItemDetailPage.jsx'), 'utf8');
 assert(detailSrc.includes('document.title = `${item.title} — ${price} MAD/day | LOOPA`'), 'ItemDetailPage.jsx syncs document.title');
-assert(detailSrc.includes('https://loopa-loop-it.vercel.app/items/${item.id}'), 'ItemDetailPage.jsx uses canonical Vercel URL for Share');
+assert(detailSrc.includes('${window.location.origin}/items/${item.id}'), 'ItemDetailPage.jsx builds shareUrl from window.location.origin');
+assert(detailSrc.includes('await navigator.share({ url: shareUrl })'), 'ItemDetailPage.jsx passes only { url: shareUrl } to navigator.share');
+assert(detailSrc.includes('await navigator.clipboard.writeText(shareUrl)'), 'ItemDetailPage.jsx copies only clean shareUrl to clipboard');
+assert(!detailSrc.includes('Check out "'), 'ItemDetailPage.jsx does not prepend Check out shareText');
+
+// 6. Verify Supabase Storage PNG/JPEG OG metadata extraction & end-to-end handler if .env is configured
+const envPath = path.join(root, '.env');
+if (fs.existsSync(envPath)) {
+  const envMap = Object.fromEntries(
+    fs
+      .readFileSync(envPath, 'utf8')
+      .split(/\r?\n/)
+      .filter((l) => l && !l.startsWith('#') && l.includes('='))
+      .map((l) => {
+        const idx = l.indexOf('=');
+        return [l.slice(0, idx).trim(), l.slice(idx + 1).trim()];
+      })
+  );
+  process.env.SUPABASE_URL = process.env.SUPABASE_URL || envMap.VITE_SUPABASE_URL;
+  process.env.SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || envMap.VITE_SUPABASE_ANON_KEY;
+}
+
+if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
+  const runMockHandler = async (id) => {
+    const headers = {};
+    let statusCode = 0;
+    let body = '';
+    const res = {
+      setHeader(k, v) {
+        headers[k.toLowerCase()] = v;
+      },
+      status(code) {
+        statusCode = code;
+        return this;
+      },
+      send(html) {
+        body = html;
+        return this;
+      },
+    };
+    await handler({ query: { id } }, res);
+    return { statusCode, headers, body };
+  };
+
+  const seededRes = await runMockHandler('b1000000-0000-4000-8000-000000000003');
+  assert(seededRes.statusCode === 200, 'handler returns 200 for seeded item');
+  assert(seededRes.headers['vary'] === 'User-Agent', 'handler sets Vary: User-Agent');
+  assert(seededRes.body.includes('property="og:image:type" content="image/jpeg"'), 'seeded item emits og:image:type="image/jpeg"');
+  assert(seededRes.body.includes('property="og:image:width" content="1200"'), 'seeded item emits og:image:width="1200"');
+
+  const userRes = await runMockHandler('e3324527-39b9-49bd-9d52-e11fda90032c');
+  assert(userRes.statusCode === 200, 'handler returns 200 for newly created user item');
+  assert(userRes.body.includes('ddddddddddddddd — 150 MAD/day | LOOPA'), 'newly created user item emits formatted og:title');
+  assert(userRes.body.includes('property="og:image:type" content="image/png"'), 'newly created user item emits og:image:type');
+  assert(userRes.body.includes('property="og:image:width" content="2277"'), 'newly created user item emits parsed og:image:width');
+  assert(userRes.body.includes('property="og:image:height" content="2277"'), 'newly created user item emits parsed og:image:height');
+
+  const metaCheck = await resolveWhatsappSafeImageMeta('https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?auto=format&fit=crop&w=1000&q=80');
+  assert(metaCheck.width === 1200 && metaCheck.height === 630 && metaCheck.type === 'image/jpeg', 'resolveWhatsappSafeImageMeta normalizes Unsplash to 1200x630 JPEG');
+}
 
 if (failures.length > 0) {
   console.error(`\nOG Preview verification failed with ${failures.length} error(s).`);

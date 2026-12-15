@@ -54,16 +54,87 @@ export function validateImageFile(file) {
   }
 }
 
+const MAX_OG_SAFE_BYTES = 260 * 1024;
+
+async function optimizeItemPhotoForOg(file) {
+  if (typeof document === 'undefined') return file;
+  // Already a compact JPEG suitable for instant Open Graph / WhatsApp previews
+  if (file.type === 'image/jpeg' && file.size <= MAX_OG_SAFE_BYTES) {
+    return file;
+  }
+
+  let bitmap = null;
+  let objectUrl = '';
+  try {
+    let width = 0;
+    let height = 0;
+    let source = null;
+
+    if (typeof createImageBitmap === 'function') {
+      bitmap = await createImageBitmap(file);
+      width = bitmap.width;
+      height = bitmap.height;
+      source = bitmap;
+    } else {
+      objectUrl = URL.createObjectURL(file);
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objectUrl;
+      });
+      width = img.naturalWidth || img.width;
+      height = img.naturalHeight || img.height;
+      source = img;
+    }
+
+    if (!width || !height) return file;
+
+    const maxEdge = 1200;
+    const scale = Math.min(1, maxEdge / Math.max(width, height));
+    const targetW = Math.max(1, Math.round(width * scale));
+    const targetH = Math.max(1, Math.round(height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    // Fill white backdrop so transparent PNG/WebP logos convert cleanly to JPEG
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, targetW, targetH);
+    ctx.drawImage(source, 0, 0, targetW, targetH);
+
+    const encodeJpeg = (quality) =>
+      new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/jpeg', quality));
+
+    let blob = await encodeJpeg(0.84);
+    if (blob && blob.size > MAX_OG_SAFE_BYTES) {
+      blob = await encodeJpeg(0.7);
+    }
+    if (!blob) return file;
+
+    return new File([blob], 'photo.jpg', { type: 'image/jpeg' });
+  } catch {
+    return file;
+  } finally {
+    if (bitmap && typeof bitmap.close === 'function') bitmap.close();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function uploadToBucket(bucket, file, folder = 'uploads') {
   if (!supabase) throw new Error('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env');
   validateImageFile(file);
 
-  const ext = MIME_TO_EXT[file.type] || 'jpg';
+  const uploadPayload = bucket === 'item-photos' ? await optimizeItemPhotoForOg(file) : file;
+  const ext = MIME_TO_EXT[uploadPayload.type] || 'jpg';
   const safeFolder = String(folder || 'uploads').replace(/[^a-zA-Z0-9_-]/g, '');
   const filePath = `${safeFolder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await supabase.storage.from(bucket).upload(filePath, file, {
-    cacheControl: '3600',
-    contentType: file.type,
+  const { error } = await supabase.storage.from(bucket).upload(filePath, uploadPayload, {
+    cacheControl: '31536000',
+    contentType: uploadPayload.type,
     upsert: false,
   });
   if (error) throw error;
