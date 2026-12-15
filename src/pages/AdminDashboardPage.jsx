@@ -166,12 +166,6 @@ export function AdminDashboardPage() {
   }, [activeTab, activeConvId, chatTargetUser?.id]);
 
   useEffect(() => {
-    if (activeTab === 'chat' && (activeConvId || chatTargetUser?.id)) {
-      markAdminChatRead(activeConvId, chatTargetUser?.id || null);
-    }
-  }, [activeTab, activeConvId, chatTargetUser?.id, markAdminChatRead]);
-
-  useEffect(() => {
     const ids = new Set(profiles.filter((p) => p.role === 'admin').map((p) => p.id));
     if (currentAdmin?.id) ids.add(currentAdmin.id);
     adminIdsRef.current = ids;
@@ -387,6 +381,15 @@ export function AdminDashboardPage() {
 
   const handleSelectTab = useCallback(
     (nextTab) => {
+      if (nextTab !== 'chat') {
+        setChatTargetUser(null);
+        setActiveConvId(null);
+        activeChatRef.current = {
+          activeTab: nextTab,
+          activeConvId: null,
+          chatTargetUserId: null,
+        };
+      }
       setActiveTab(nextTab);
       setSearchParams(nextTab === 'overview' ? {} : { tab: nextTab }, { replace: true });
     },
@@ -1903,19 +1906,27 @@ export function AdminDashboardPage() {
                         {hasUnread && (
                           <span
                             aria-label="Unread message"
-                            className="absolute -top-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-[#E84393] ring-2 ring-white dark:ring-[#12151F]"
-                          />
+                            className="absolute -top-0.5 -end-0.5 z-10 flex h-3 w-3"
+                          >
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E84393] opacity-75" />
+                            <span className="relative inline-flex rounded-full h-3 w-3 bg-[#E84393] ring-2 ring-white dark:ring-[#12151F]" />
+                          </span>
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <p
-                            className={`text-xs text-slate-900 dark:text-white truncate ${
-                              hasUnread ? 'font-extrabold' : 'font-bold'
-                            }`}
-                          >
-                            {displayName}
-                          </p>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {hasUnread && (
+                              <span className="w-2 h-2 rounded-full bg-[#E84393] shrink-0" />
+                            )}
+                            <p
+                              className={`text-xs text-slate-900 dark:text-white truncate ${
+                                hasUnread ? 'font-extrabold' : 'font-bold'
+                              }`}
+                            >
+                              {displayName}
+                            </p>
+                          </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             {relTime && (
                               <span
