@@ -215,7 +215,6 @@ export function ItemDetailPage() {
 
   const deliveryBlockError =
     deliveryRequested &&
-    !hasFreeMembership &&
     (!renterCoords || !deliveryQuote || deliveryQuote.max_exceeded);
 
   const breakdown = useMemo(() => {
@@ -274,9 +273,15 @@ export function ItemDetailPage() {
     }
     if (deliveryBlockError) {
       addToast({
-        title: tr('Delivery location required', 'Adresse de livraison requise', 'موقع التوصيل مطلوب'),
+        title: deliveryQuote?.max_exceeded
+          ? tr('Delivery unavailable (> 50 km)', 'Livraison indisponible (> 50 km)', 'التوصيل غير متاح (> 50 كم)')
+          : tr('Delivery location required', 'Adresse de livraison requise', 'موقع التوصيل مطلوب'),
         description: deliveryQuote?.max_exceeded
-          ? tr('Outside 50 km local delivery zone — choose self-pickup.', 'Hors zone 50 km — choisissez le retrait.', 'خارج نطاق 50 كم — اختر الاستلام المباشر.')
+          ? tr(
+              'Outside the 50 km local delivery limit — uncheck LOOPA Delivery to book with self-pickup.',
+              'Hors limite locale de 50 km — décochez la livraison LOOPA pour réserver en retrait sur place.',
+              'خارج نطاق التوصيل المحلي (50 كم) — ألغِ تحديد التوصيل للحجز مع الاستلام المباشر.'
+            )
           : tr('Select your delivery neighborhood or GPS location first.', 'Sélectionnez votre adresse ou position GPS d’abord.', 'حدد موقع التوصيل أو الحي أولاً.'),
         type: 'error',
       });
@@ -1081,8 +1086,16 @@ export function ItemDetailPage() {
                             )
                           : tr('LOOPA Delivery', 'Livraison LOOPA', 'توصيل LOOPA')}
                       </span>
-                      <span className="font-mono shrink-0">
-                        {hasFreeMembership ? tr('FREE', 'GRATUIT', 'مجاني') : `${breakdown.deliveryFeeMad} ${currencyUnit}`}
+                      <span
+                        className={`font-mono shrink-0 ${
+                          deliveryQuote?.max_exceeded ? 'text-rose-500 dark:text-rose-400 font-semibold' : ''
+                        }`}
+                      >
+                        {deliveryQuote?.max_exceeded
+                          ? tr('Unavailable', 'Indisponible', 'غير متاح')
+                          : hasFreeMembership
+                            ? tr('FREE', 'GRATUIT', 'مجاني')
+                            : `${breakdown.deliveryFeeMad} ${currencyUnit}`}
                       </span>
                     </div>
                   )}
@@ -1206,6 +1219,19 @@ export function ItemDetailPage() {
                             `شحن سريع +${Math.max(20, Math.ceil((isGroupRental ? organizerDueMad : breakdown.totalPaidMad) - Number(profile?.wallet_balance_mad || 0)))} درهم`
                           )}
                     </button>
+                  </div>
+                )}
+
+                {deliveryRequested && deliveryQuote?.max_exceeded && (
+                  <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-500 dark:text-rose-400 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>
+                      {tr(
+                        'Delivery exceeds the 50 km limit. Uncheck "LOOPA Door-to-Door Delivery" above to book with self-pickup.',
+                        'La livraison dépasse la limite de 50 km. Décochez « Livraison Porte-à-Porte LOOPA » ci-dessus pour réserver avec retrait sur place.',
+                        'يتجاوز التوصيل حد 50 كم. ألغِ تحديد «توصيل LOOPA من الباب إلى الباب» أعلاه للحجز مع الاستلام المباشر.'
+                      )}
+                    </span>
                   </div>
                 )}
 

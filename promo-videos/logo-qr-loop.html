@@ -47,7 +47,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: radial-gradient(circle at 50% 50%, #0b0d14 0%, #050507 80%);
+        background: var(--obsidian);
         overflow: hidden;
       }
 
@@ -55,29 +55,28 @@
         position: relative;
         width: 1920px;
         height: 1080px;
+        flex-shrink: 0;
         transform-origin: center center;
-        background: var(--obsidian);
-        border-radius: 28px;
-        overflow: hidden;
-        box-shadow:
-          0 40px 120px rgba(0, 0, 0, 0.85),
-          0 0 0 1px rgba(255, 255, 255, 0.08),
-          inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        background: transparent;
+        border-radius: 0;
+        overflow: visible;
+        box-shadow: none;
         will-change: transform;
+        z-index: 10;
       }
 
-      /* Living Canvas & Architectural Grid */
+      /* Living Canvas & Architectural Grid (Full-Bleed Edge-to-Edge) */
       #bg-canvas {
-        position: absolute;
+        position: fixed;
         inset: 0;
-        width: 100%;
-        height: 100%;
+        width: 100vw;
+        height: 100vh;
         z-index: 1;
         pointer-events: none;
       }
 
       .arch-grid {
-        position: absolute;
+        position: fixed;
         inset: 0;
         z-index: 2;
         pointer-events: none;
@@ -86,12 +85,12 @@
           linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
           linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
         background-size: 48px 48px, 192px 192px, 192px 192px;
-        mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 35%, transparent 100%);
-        -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 35%, transparent 100%);
+        mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 40%, transparent 100%);
+        -webkit-mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 40%, transparent 100%);
       }
 
       .zellige-watermark {
-        position: absolute;
+        position: fixed;
         width: 560px;
         height: 560px;
         opacity: 0.04;
@@ -101,7 +100,7 @@
 
       /* Animated SVG Grain Overlay */
       .grain-overlay {
-        position: absolute;
+        position: fixed;
         inset: -50%;
         width: 200%;
         height: 200%;
@@ -121,11 +120,11 @@
       }
 
       .stage-vignette {
-        position: absolute;
+        position: fixed;
         inset: 0;
         z-index: 85;
         pointer-events: none;
-        background: radial-gradient(ellipse 92% 88% at 50% 50%, transparent 62%, rgba(5, 5, 7, 0.65) 100%);
+        background: radial-gradient(ellipse 96% 92% at 50% 50%, transparent 65%, rgba(5, 5, 7, 0.55) 100%);
       }
 
       /* Main Luxury Glassmorphic Hero Stage */
@@ -145,7 +144,7 @@
       .hero-glass-deck {
         position: relative;
         width: 100%;
-        max-width: 1520px;
+        max-width: 1620px;
         height: 760px;
         border-radius: 44px;
         background: rgba(17, 20, 29, 0.62);
@@ -156,10 +155,10 @@
           0 50px 130px rgba(0, 0, 0, 0.72),
           inset 0 1px 0 rgba(255, 255, 255, 0.12);
         display: grid;
-        grid-template-columns: 1.12fr 0.88fr;
+        grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
         align-items: center;
-        padding: 64px 84px;
-        gap: 56px;
+        padding: 56px 72px;
+        gap: 48px;
         overflow: hidden;
       }
 
@@ -183,7 +182,7 @@
         position: absolute;
         top: 14%;
         bottom: 14%;
-        left: 55.5%;
+        left: 54%;
         width: 1px;
         background: linear-gradient(
           to bottom,
@@ -250,9 +249,9 @@
         z-index: 3;
         display: inline-flex;
         align-items: center;
-        gap: 30px;
+        gap: 24px;
         direction: ltr;
-        padding: 20px 36px 20px 20px;
+        padding: 16px 24px 16px 16px;
         border-radius: 36px;
         overflow: hidden;
       }
@@ -277,7 +276,7 @@
       .brand-wordmark {
         font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
         font-weight: 800;
-        font-size: 112px;
+        font-size: 96px;
         letter-spacing: -0.045em;
         line-height: 0.95;
         color: #ffffff;
@@ -516,6 +515,7 @@
       }
 
       .cinema-controls.is-hidden {
+        display: none;
         opacity: 0;
         pointer-events: none;
         transform: translateX(-50%) translateY(14px);
@@ -559,22 +559,22 @@
   </head>
   <body>
     <main class="cinema-viewport">
+      <!-- Living Full-Bleed 60fps Canvas & Architectural Grid -->
+      <canvas id="bg-canvas"></canvas>
+      <div class="arch-grid"></div>
+
+      <!-- Subtle Zellige Geometric Watermarks -->
+      <svg class="zellige-watermark" style="top:-120px;right:-120px;" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
+        <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
+        <polygon points="100,34 118,82 166,100 118,118 100,166 82,118 34,100 82,82" />
+        <circle cx="100" cy="100" r="64" stroke-dasharray="4 6" />
+      </svg>
+      <svg class="zellige-watermark" style="bottom:-140px;left:-140px;" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
+        <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
+        <circle cx="100" cy="100" r="80" stroke-dasharray="3 7" />
+      </svg>
+
       <section class="cinema-stage" id="stage" aria-label="LOOPA Endless Logo and QR Showcase">
-        <!-- Living 60fps Canvas & Architectural Grid -->
-        <canvas id="bg-canvas"></canvas>
-        <div class="arch-grid"></div>
-
-        <!-- Subtle Zellige Geometric Watermarks -->
-        <svg class="zellige-watermark" style="top:-120px;right:-120px;" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
-          <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
-          <polygon points="100,34 118,82 166,100 118,118 100,166 82,118 34,100 82,82" />
-          <circle cx="100" cy="100" r="64" stroke-dasharray="4 6" />
-        </svg>
-        <svg class="zellige-watermark" style="bottom:-140px;left:-140px;" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
-          <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
-          <circle cx="100" cy="100" r="80" stroke-dasharray="3 7" />
-        </svg>
-
         <!-- Luxury Hero Stage -->
         <div class="loop-stage-content">
           <div class="hero-glass-deck">
@@ -684,14 +684,14 @@
             <span class="bottom-cities">Casablanca · Rabat · Marrakech · Tangier</span>
           </div>
         </div>
-
-        <div class="grain-overlay"></div>
-        <div class="stage-vignette"></div>
       </section>
+
+      <div class="grain-overlay"></div>
+      <div class="stage-vignette"></div>
     </main>
 
-    <!-- Auto-Hiding Cinema Control Pill -->
-    <div class="cinema-controls" id="controls" role="region" aria-label="Loop Controls">
+    <!-- Hidden Cinema Control Pill (toggleable only via 'H' key) -->
+    <div class="cinema-controls is-hidden" id="controls" role="region" aria-label="Loop Controls">
       <button class="ctrl-btn is-accent" id="btn-play" title="Play / Pause (Space)" aria-label="Play or Pause">
         <span id="icon-play">❚❚</span>
       </button>
@@ -710,22 +710,23 @@
         const stage = document.getElementById('stage');
         const canvas = document.getElementById('bg-canvas');
         const ctx = canvas.getContext('2d');
-        canvas.width = 1920;
-        canvas.height = 1080;
 
         function fitStage() {
           const vw = window.innerWidth;
           const vh = window.innerHeight;
-          const scale = Math.min((vw * 0.96) / 1920, (vh * 0.96) / 1080);
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.max(1, Math.floor(vw * dpr));
+          canvas.height = Math.max(1, Math.floor(vh * dpr));
+          const scale = Math.min(vw / 1920, vh / 1080);
           stage.style.transform = 'scale(' + scale.toFixed(5) + ')';
         }
         window.addEventListener('resize', fitStage);
         fitStage();
 
         const blobs = [
-          { rx: 0.25, ry: 0.30, r: 580, color: 'rgba(232, 67, 147, 0.19)', sx: 0.19, sy: 0.15, px: 0.0, py: 1.0 },
-          { rx: 0.78, ry: 0.68, r: 600, color: 'rgba(249, 115, 22, 0.15)', sx: 0.16, sy: 0.21, px: 2.3, py: 0.5 },
-          { rx: 0.50, ry: 0.85, r: 480, color: 'rgba(16, 185, 129, 0.12)', sx: 0.14, sy: 0.17, px: 4.1, py: 2.8 },
+          { rx: 0.25, ry: 0.30, r: 0.34, color: 'rgba(232, 67, 147, 0.19)', sx: 0.19, sy: 0.15, px: 0.0, py: 1.0 },
+          { rx: 0.78, ry: 0.68, r: 0.36, color: 'rgba(249, 115, 22, 0.15)', sx: 0.16, sy: 0.21, px: 2.3, py: 0.5 },
+          { rx: 0.50, ry: 0.85, r: 0.28, color: 'rgba(16, 185, 129, 0.12)', sx: 0.14, sy: 0.17, px: 4.1, py: 2.8 },
         ];
 
         const particles = Array.from({ length: 52 }, (_, i) => ({
@@ -749,14 +750,16 @@
 
           const w = canvas.width;
           const h = canvas.height;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const span = Math.max(w, h);
           ctx.clearRect(0, 0, w, h);
 
-          // Continuous periodic aurora blobs (zero jump)
+          // Continuous periodic aurora blobs (zero jump, full-bleed)
           for (let i = 0; i < blobs.length; i++) {
             const b = blobs[i];
             const cx = (b.rx + Math.sin(simTime * b.sx + b.px) * 0.08) * w;
             const cy = (b.ry + Math.cos(simTime * b.sy + b.py) * 0.08) * h;
-            const rad = b.r * (1 + Math.sin(simTime * 0.3 + i) * 0.07);
+            const rad = b.r * span * (1 + Math.sin(simTime * 0.3 + i) * 0.07);
             const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
             g.addColorStop(0, b.color);
             g.addColorStop(1, 'rgba(9, 11, 16, 0)');
@@ -780,7 +783,7 @@
             ctx.globalAlpha = p.baseAlpha * edgeFade * shimmer;
             ctx.fillStyle = p.tint;
             ctx.beginPath();
-            ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+            ctx.arc(p.x * w, p.y * h, p.r * dpr, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
@@ -887,7 +890,7 @@
         );
 
         // ------------------------------------------------------------------
-        // 3. AUTO-HIDING CONTROLS & KEYBOARD SHORTCUTS
+        // 3. HIDDEN CONTROLS & SILENT KEYBOARD SHORTCUTS
         // ------------------------------------------------------------------
         const controls = document.getElementById('controls');
         const btnPlay = document.getElementById('btn-play');
@@ -896,7 +899,8 @@
         const btnFull = document.getElementById('btn-full');
 
         let hideTimer = null;
-        let forceHidden = false;
+        let forceHidden = true;
+        controls.classList.add('is-hidden');
 
         function showControls() {
           if (forceHidden) return;
@@ -906,10 +910,6 @@
             controls.classList.add('is-hidden');
           }, 2000);
         }
-
-        window.addEventListener('mousemove', showControls);
-        window.addEventListener('pointerdown', showControls);
-        showControls();
 
         function togglePlay() {
           isPaused = !isPaused;
@@ -940,13 +940,10 @@
           if (e.code === 'Space') {
             e.preventDefault();
             togglePlay();
-            showControls();
           } else if (e.key === 'r' || e.key === 'R') {
             replayLoop();
-            showControls();
           } else if (e.key === 'f' || e.key === 'F') {
             toggleFullscreen();
-            showControls();
           } else if (e.key === 'h' || e.key === 'H') {
             forceHidden = !forceHidden;
             if (forceHidden) {

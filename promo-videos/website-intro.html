@@ -46,31 +46,30 @@
         user-select: none;
       }
 
-      /* Outer Cinema Viewport */
+      /* Outer Cinema Viewport (Full-Bleed Edge-to-Edge) */
       .cinema-viewport {
         position: fixed;
         inset: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: radial-gradient(circle at 50% 50%, #0b0d14 0%, #050507 80%);
+        background: var(--obsidian);
         overflow: hidden;
       }
 
-      /* Scaled Cinema Frame */
+      /* Scaled Foreground Content Stage (Transparent Over Full-Bleed Canvas) */
       .cinema-stage {
         position: relative;
         width: 1920px;
         height: 1080px;
+        flex-shrink: 0;
         transform-origin: center center;
-        background: var(--obsidian);
-        border-radius: 28px;
-        overflow: hidden;
-        box-shadow:
-          0 40px 120px rgba(0, 0, 0, 0.85),
-          0 0 0 1px rgba(255, 255, 255, 0.08),
-          inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        background: transparent;
+        border-radius: 0;
+        overflow: visible;
+        box-shadow: none;
         will-change: transform;
+        z-index: 10;
       }
 
       .cinema-stage.is-vertical {
@@ -78,18 +77,18 @@
         height: 1920px;
       }
 
-      /* Living Background Layers */
+      /* Living Background Layers (Full-Bleed Edge-to-Edge) */
       #bg-canvas {
-        position: absolute;
+        position: fixed;
         inset: 0;
-        width: 100%;
-        height: 100%;
+        width: 100vw;
+        height: 100vh;
         z-index: 1;
         pointer-events: none;
       }
 
       .arch-grid {
-        position: absolute;
+        position: fixed;
         inset: 0;
         z-index: 2;
         pointer-events: none;
@@ -98,13 +97,13 @@
           linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
           linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
         background-size: 48px 48px, 192px 192px, 192px 192px;
-        mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000 35%, transparent 100%);
-        -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000 35%, transparent 100%);
+        mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 40%, transparent 100%);
+        -webkit-mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 40%, transparent 100%);
       }
 
       /* Subtle Zellige Geometric Watermarks */
       .zellige-corner {
-        position: absolute;
+        position: fixed;
         width: 420px;
         height: 420px;
         opacity: 0.045;
@@ -122,7 +121,7 @@
 
       /* Film Grain Overlay (SVG Noise) */
       .grain-overlay {
-        position: absolute;
+        position: fixed;
         inset: -50%;
         width: 200%;
         height: 200%;
@@ -141,13 +140,13 @@
         100% { transform: translate(2%, 1%); }
       }
 
-      /* Vignette & Letterbox Polish */
+      /* Subtle Full-Viewport Vignette */
       .stage-vignette {
-        position: absolute;
+        position: fixed;
         inset: 0;
         z-index: 85;
         pointer-events: none;
-        background: radial-gradient(ellipse 92% 88% at 50% 50%, transparent 62%, rgba(5, 5, 7, 0.62) 100%);
+        background: radial-gradient(ellipse 96% 92% at 50% 50%, transparent 65%, rgba(5, 5, 7, 0.55) 100%);
       }
 
       /* Shared Scene Container */
@@ -348,7 +347,7 @@
 
       .s2-wipe-bar {
         position: absolute;
-        inset: 0;
+        inset: -800px;
         background: var(--loop-grad);
         z-index: 25;
         transform-origin: left center;
@@ -1061,6 +1060,7 @@
       }
 
       .cinema-controls.is-hidden {
+        display: none;
         opacity: 0;
         pointer-events: none;
         transform: translateX(-50%) translateY(14px);
@@ -1141,24 +1141,24 @@
   </head>
   <body>
     <main class="cinema-viewport" id="viewport">
+      <!-- Living Full-Bleed 60fps Canvas & Architectural Grid -->
+      <canvas id="bg-canvas"></canvas>
+      <div class="arch-grid"></div>
+
+      <!-- Moroccan Zellige Subtle Corner Accents -->
+      <svg class="zellige-corner zellige-tr" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
+        <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
+        <polygon points="100,34 118,82 166,100 118,118 100,166 82,118 34,100 82,82" />
+        <circle cx="100" cy="100" r="56" stroke-dasharray="4 6" />
+        <circle cx="100" cy="100" r="88" stroke-dasharray="2 8" />
+      </svg>
+      <svg class="zellige-corner zellige-bl" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
+        <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
+        <polygon points="100,34 118,82 166,100 118,118 100,166 82,118 34,100 82,82" />
+        <circle cx="100" cy="100" r="56" stroke-dasharray="4 6" />
+      </svg>
+
       <section class="cinema-stage" id="stage" aria-label="LOOPA Product Launch Film">
-        <!-- Living 60fps Canvas & Architectural Grid -->
-        <canvas id="bg-canvas"></canvas>
-        <div class="arch-grid"></div>
-
-        <!-- Moroccan Zellige Subtle Corner Accents -->
-        <svg class="zellige-corner zellige-tr" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
-          <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
-          <polygon points="100,34 118,82 166,100 118,118 100,166 82,118 34,100 82,82" />
-          <circle cx="100" cy="100" r="56" stroke-dasharray="4 6" />
-          <circle cx="100" cy="100" r="88" stroke-dasharray="2 8" />
-        </svg>
-        <svg class="zellige-corner zellige-bl" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
-          <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
-          <polygon points="100,34 118,82 166,100 118,118 100,166 82,118 34,100 82,82" />
-          <circle cx="100" cy="100" r="56" stroke-dasharray="4 6" />
-        </svg>
-
         <!-- ================================================================
              SCENE 1 (0s - 4.5s): CINEMATIC LOGO & HOOK REVEAL
              ================================================================ -->
@@ -1690,14 +1690,15 @@
           </div>
         </div>
 
-        <!-- Subtle Film Grain & Vignette -->
-        <div class="grain-overlay"></div>
-        <div class="stage-vignette"></div>
       </section>
+
+      <!-- Subtle Full-Viewport Film Grain & Vignette -->
+      <div class="grain-overlay"></div>
+      <div class="stage-vignette"></div>
     </main>
 
-    <!-- Auto-Hiding Cinema Control Pill -->
-    <div class="cinema-controls" id="controls" role="region" aria-label="Playback Controls">
+    <!-- Hidden Cinema Control Pill (toggleable only via 'H' key) -->
+    <div class="cinema-controls is-hidden" id="controls" role="region" aria-label="Playback Controls">
       <button class="ctrl-btn is-accent" id="btn-play" title="Play / Pause (Space)" aria-label="Play or Pause">
         <span id="icon-play">❚❚</span>
       </button>
@@ -1729,27 +1730,29 @@
         let isVertical = false;
 
         function syncCanvasDimensions() {
-          canvas.width = isVertical ? 1080 : 1920;
-          canvas.height = isVertical ? 1920 : 1080;
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.max(1, Math.floor(vw * dpr));
+          canvas.height = Math.max(1, Math.floor(vh * dpr));
         }
-        syncCanvasDimensions();
 
         function fitStage() {
+          syncCanvasDimensions();
           const vw = window.innerWidth;
           const vh = window.innerHeight;
           const sw = isVertical ? 1080 : 1920;
           const sh = isVertical ? 1920 : 1080;
-          const pad = 0.96;
-          const scale = Math.min((vw * pad) / sw, (vh * pad) / sh);
+          const scale = Math.min(vw / sw, vh / sh);
           stage.style.transform = 'scale(' + scale.toFixed(5) + ')';
         }
         window.addEventListener('resize', fitStage);
         fitStage();
 
         const blobs = [
-          { rx: 0.24, ry: 0.28, r: 540, color: 'rgba(232, 67, 147, 0.20)', sx: 0.21, sy: 0.17, px: 0.0, py: 1.2 },
-          { rx: 0.76, ry: 0.68, r: 580, color: 'rgba(249, 115, 22, 0.16)', sx: 0.18, sy: 0.23, px: 2.1, py: 0.4 },
-          { rx: 0.52, ry: 0.85, r: 460, color: 'rgba(16, 185, 129, 0.13)', sx: 0.15, sy: 0.19, px: 4.0, py: 2.6 },
+          { rx: 0.24, ry: 0.28, r: 0.32, color: 'rgba(232, 67, 147, 0.20)', sx: 0.21, sy: 0.17, px: 0.0, py: 1.2 },
+          { rx: 0.76, ry: 0.68, r: 0.35, color: 'rgba(249, 115, 22, 0.16)', sx: 0.18, sy: 0.23, px: 2.1, py: 0.4 },
+          { rx: 0.52, ry: 0.85, r: 0.28, color: 'rgba(16, 185, 129, 0.13)', sx: 0.15, sy: 0.19, px: 4.0, py: 2.6 },
         ];
 
         const particles = Array.from({ length: 48 }, (_, i) => ({
@@ -1766,14 +1769,16 @@
           const t = nowMs * 0.001;
           const w = canvas.width;
           const h = canvas.height;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const span = Math.max(w, h);
           ctx.clearRect(0, 0, w, h);
 
-          // Soft morphing aurora blobs
+          // Soft morphing aurora blobs (full-bleed)
           for (let i = 0; i < blobs.length; i++) {
             const b = blobs[i];
             const cx = (b.rx + Math.sin(t * b.sx + b.px) * 0.09) * w;
             const cy = (b.ry + Math.cos(t * b.sy + b.py) * 0.09) * h;
-            const rad = b.r * (1 + Math.sin(t * 0.35 + i) * 0.08);
+            const rad = b.r * span * (1 + Math.sin(t * 0.35 + i) * 0.08);
             const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
             g.addColorStop(0, b.color);
             g.addColorStop(1, 'rgba(9, 11, 16, 0)');
@@ -1794,7 +1799,7 @@
             ctx.globalAlpha = p.alpha * (0.65 + 0.35 * Math.sin(t * 1.4 + i));
             ctx.fillStyle = p.tint;
             ctx.beginPath();
-            ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+            ctx.arc(p.x * w, p.y * h, p.r * dpr, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
@@ -1834,17 +1839,36 @@
           timeDisplay.textContent = cur.toFixed(1).padStart(4, '0') + 's / 30.0s';
         }
 
+        function resetLoopState() {
+          cntSave.val = 0;
+          cntKeep.val = 0;
+          cntEscrow.val = 0;
+          elSave.textContent = '0';
+          elKeep.textContent = '0';
+          elEscrow.textContent = '0';
+        }
+
         const master = gsap.timeline({
           paused: false,
+          repeat: -1,
+          repeatDelay: 0.15,
           onUpdate: updateTimeUI,
-          onComplete: () => {
-            iconPlay.textContent = '▶';
-          },
+          onRepeat: resetLoopState,
         });
 
         // === SCENE 1 (0.0s - 4.5s): Cinematic Logo & Hook Reveal ===
         master
-          .set('#scene-1', { autoAlpha: 1 }, 0)
+          .set('#scene-1', { scale: 1, filter: 'blur(0px)', autoAlpha: 1 }, 0)
+          .set('#scene-2', { scale: 1, autoAlpha: 0 }, 0)
+          .set('#s2-problem', { autoAlpha: 1 }, 0)
+          .set('#s2-shift', { autoAlpha: 0 }, 0)
+          .set('#s2-wipe', { scaleX: 0, opacity: 0 }, 0)
+          .set('#scene-3', { scale: 1, y: 0, autoAlpha: 0 }, 0)
+          .set('#ui-scroll-track', { y: 0 }, 0)
+          .set(['#ui-card-1', '#ui-card-4'], { borderColor: 'rgba(255,255,255,0.1)', y: 0, boxShadow: 'none' }, 0)
+          .set('#scene-4', { scale: 1, autoAlpha: 0 }, 0)
+          .set('#scene-5', { scale: 1, autoAlpha: 0 }, 0)
+          .set([ring, arc1, arc2], { strokeDashoffset: (i, el) => el.getTotalLength() }, 0)
           .fromTo('#s1-flare', { scale: 0.15, opacity: 0 }, { scale: 1.25, opacity: 1, duration: 2.2, ease: 'expo.out' }, 0)
           .fromTo(
             '#s1-logo-lockup',
@@ -1957,8 +1981,9 @@
             { y: 0, scale: 1, opacity: 1, duration: 0.85, stagger: 0.16, ease: 'back.out(1.4)' },
             20.8
           )
-          .to(
+          .fromTo(
             cntSave,
+            { val: 0 },
             {
               val: 80,
               duration: 1.35,
@@ -1969,8 +1994,9 @@
             },
             21.05
           )
-          .to(
+          .fromTo(
             cntKeep,
+            { val: 0 },
             {
               val: 85,
               duration: 1.35,
@@ -1981,8 +2007,9 @@
             },
             21.2
           )
-          .to(
+          .fromTo(
             cntEscrow,
+            { val: 0 },
             {
               val: 100,
               duration: 1.35,
@@ -2017,11 +2044,11 @@
             { scale: 1, y: 0, opacity: 1, duration: 1.05, ease: 'back.out(1.4)' },
             25.85
           )
-          // Subtle final hold until exact 30.0s
-          .to('#scene-5', { duration: 0.1 }, 29.9);
+          // Smooth cinema fade-out at end of loop for seamless auto-repeat
+          .to('#scene-5', { scale: 1.04, autoAlpha: 0, duration: 0.65, ease: 'power3.inOut' }, 29.3);
 
         // ------------------------------------------------------------------
-        // 3. AUTO-HIDING CONTROLS & KEYBOARD SHORTCUTS
+        // 3. HIDDEN CONTROLS & SILENT KEYBOARD SHORTCUTS
         // ------------------------------------------------------------------
         const controls = document.getElementById('controls');
         const btnReplay = document.getElementById('btn-replay');
@@ -2030,7 +2057,8 @@
         const progressTrack = document.getElementById('progress-track');
 
         let hideTimer = null;
-        let forceHidden = false;
+        let forceHidden = true;
+        controls.classList.add('is-hidden');
 
         function showControls() {
           if (forceHidden) return;
@@ -2041,16 +2069,7 @@
           }, 2000);
         }
 
-        window.addEventListener('mousemove', showControls);
-        window.addEventListener('pointerdown', showControls);
-        showControls();
-
         function togglePlay() {
-          if (master.progress() >= 0.999) {
-            master.restart();
-            iconPlay.textContent = '❚❚';
-            return;
-          }
           if (master.paused()) {
             master.play();
             iconPlay.textContent = '❚❚';
@@ -2061,6 +2080,7 @@
         }
 
         function replay() {
+          resetLoopState();
           master.restart();
           iconPlay.textContent = '❚❚';
         }
@@ -2109,13 +2129,10 @@
           if (e.code === 'Space') {
             e.preventDefault();
             togglePlay();
-            showControls();
           } else if (e.key === 'r' || e.key === 'R') {
             replay();
-            showControls();
           } else if (e.key === 'f' || e.key === 'F') {
             toggleFullscreen();
-            showControls();
           } else if (e.key === 'h' || e.key === 'H') {
             forceHidden = !forceHidden;
             if (forceHidden) {

@@ -268,12 +268,20 @@ export const DeliveryCalculator: React.FC<DeliveryCalculatorProps> = ({
           {tr('LOOPA Door-to-Door Delivery', 'Livraison Porte-à-Porte LOOPA', 'توصيل LOOPA من الباب إلى الباب')}
         </span>
         <div className="flex items-center gap-2">
-          <span className="font-mono text-[11px] text-slate-400">
-            {hasFreeMembership
-              ? tr('FREE', 'GRATUIT', 'مجاني')
-              : quote && !quote.max_exceeded
-                ? `+${quote.delivery_fee} ${currencyUnit}`
-                : tr('2–3 MAD/km', '2–3 MAD/km', '2–3 درهم/كم')}
+          <span
+            className={`font-mono text-[11px] ${
+              deliveryRequested && quote?.max_exceeded
+                ? 'text-rose-500 dark:text-rose-400 font-semibold'
+                : 'text-slate-400'
+            }`}
+          >
+            {deliveryRequested && quote?.max_exceeded
+              ? tr('Unavailable', 'Indisponible', 'غير متاح')
+              : hasFreeMembership
+                ? tr('FREE', 'GRATUIT', 'مجاني')
+                : deliveryRequested && quote
+                  ? `+${quote.delivery_fee} ${currencyUnit}`
+                  : tr('2–3 MAD/km', '2–3 MAD/km', '2–3 درهم/كم')}
           </span>
           <input
             type="checkbox"
@@ -442,9 +450,9 @@ export const DeliveryCalculator: React.FC<DeliveryCalculatorProps> = ({
                   </div>
                   <p className="text-[11px] leading-relaxed">
                     {tr(
-                      'Outside 50 km local delivery zone — choose self-pickup or contact owner.',
-                      'Hors zone locale de 50 km — choisissez le retrait ou contactez le propriétaire.',
-                      'خارج نطاق التوصيل المحلي (50 كم) — اختر الاستلام المباشر أو تواصل مع المالك.'
+                      'Outside 50 km local delivery zone — uncheck delivery above for self-pickup or choose a closer location.',
+                      'Hors zone locale de 50 km — décochez la livraison ci-dessus pour le retrait sur place ou choisissez un lieu plus proche.',
+                      'خارج نطاق التوصيل المحلي (50 كم) — ألغِ تحديد التوصيل أعلاه للاستلام المباشر أو اختر موقعاً أقرب.'
                     )}
                   </p>
                 </div>
