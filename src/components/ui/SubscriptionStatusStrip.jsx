@@ -21,7 +21,7 @@ export function useUserSubscriptions(userId, enabled = true) {
       setLoading(true);
       const { data } = await supabase
         .from('subscriptions')
-        .select('id, pack_type, name, status, monthly_price_mad, included_items, created_at')
+        .select('id, pack_type, status, monthly_price_mad, included_items, created_at')
         .eq('user_id', userId)
         .order('created_at', { ascending: false });
       if (active) {

@@ -16,10 +16,14 @@ export function AuthPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, isAdmin, passwordRecovery, clearPasswordRecovery } = useAuth();
+  const { user, isAdmin, passwordRecovery, clearPasswordRecovery, clearVoluntarySignOut } = useAuth();
   const { addToast } = useToast();
   const { lang, t, tr } = useLanguage();
   const redirectTo = location.state?.from || '/dashboard';
+
+  useEffect(() => {
+    clearVoluntarySignOut?.();
+  }, [clearVoluntarySignOut]);
 
   const [tab, setTab] = useState(searchParams.get('tab') === 'signup' ? 'signup' : 'signin');
 

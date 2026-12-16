@@ -160,6 +160,21 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
     }
 
     let isMounted = true;
+
+    if (activeBooking.status === 'completed' && user?.id) {
+      supabase
+        .from('reviews')
+        .select('id')
+        .eq('booking_id', activeBooking.id)
+        .eq('reviewer_id', user.id)
+        .limit(1)
+        .then(({ data: existingReviews }) => {
+          if (isMounted && Array.isArray(existingReviews) && existingReviews.length > 0) {
+            setReviewSubmitted(true);
+          }
+        });
+    }
+
     const loadLogs = async () => {
       const { data, error } = await supabase
         .from('condition_logs')

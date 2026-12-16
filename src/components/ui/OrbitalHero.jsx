@@ -224,7 +224,7 @@ export function OrbitalHero() {
                   src={current.photo}
                   alt={current.title}
                   loading="eager"
-                  fetchPriority="high"
+                  fetchpriority="high"
                   decoding="async"
                   className="w-full h-full object-cover"
                 />

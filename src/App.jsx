@@ -87,12 +87,21 @@ const GroupInvitePage = lazy(() =>
 const AccountSuspendedPage = lazy(() =>
   import('./pages/AccountSuspendedPage').then((m) => ({ default: m.AccountSuspendedPage }))
 );
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
 
 function ProtectedRoute({ children, requireAdmin = false, userOnly = false }) {
-  const { user, isAdmin, loading } = useAuth();
+  const { user, isAdmin, loading, voluntarySignOut } = useAuth();
   const location = useLocation();
   if (!loading && !user) {
-    return <Navigate to="/auth" replace state={{ from: `${location.pathname}${location.search}` }} />;
+    return (
+      <Navigate
+        to="/auth"
+        replace
+        state={voluntarySignOut ? null : { from: `${location.pathname}${location.search}` }}
+      />
+    );
   }
   if (!loading && requireAdmin && !isAdmin) return <Navigate to="/dashboard" replace />;
   if (!loading && userOnly && isAdmin) return <Navigate to="/admin" replace />;
@@ -223,7 +232,7 @@ function AnimatedRoutes({ onRouteReady }) {
                 </ProtectedRoute>
               }
             />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
       </motion.div>

@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /wallet
+Disallow: /profile
+Disallow: /verify
+Disallow: /account-suspended
+
+Sitemap: https://loopa-loop-it.vercel.app/sitemap.xml

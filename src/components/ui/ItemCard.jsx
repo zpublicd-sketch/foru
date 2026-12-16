@@ -85,12 +85,9 @@ export const ItemCard = React.memo(function ItemCard({ item, compact = false }) 
   return (
     <div className="loopa-card-cv flex flex-col">
       <SpotlightCard
-        role="link"
-        tabIndex={0}
-        aria-label={item.title}
         onClick={() => navigate(itemUrl)}
         onKeyDown={handleCardKeyDown}
-        className="flex-1 h-full group cursor-pointer hover:border-[#E84393]/45 focus:outline-none focus:ring-2 focus:ring-[#E84393]/50"
+        className="flex-1 h-full group cursor-pointer hover:border-[#E84393]/45 focus-within:ring-2 focus-within:ring-[#E84393]/50"
         innerClassName="flex flex-col"
       >
         {/* Warm Ivory Product Showcase Frame */}
@@ -108,7 +105,7 @@ export const ItemCard = React.memo(function ItemCard({ item, compact = false }) 
             {freshnessInfo?.isNew && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/95 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md shadow-emerald-500/30 border border-white/20">
                 <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                {tr('NEW', 'NOUVEAU', 'جديد • NEW')}
+                {tr('NEW', 'NOUVEAU', 'جديد')}
               </span>
             )}
             {item.is_featured && (

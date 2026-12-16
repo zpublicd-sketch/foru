@@ -647,7 +647,8 @@ export function LoopaAIConcierge({ open, onClose }) {
       items = itemRows || [];
     }
 
-    const viteGeminiKey = import.meta.env.VITE_GEMINI_API_KEY;
+    // Never inline client-side Gemini keys in production builds; production uses the loopa-assistant Edge Function
+    const viteGeminiKey = import.meta.env.DEV ? import.meta.env.VITE_GEMINI_API_KEY : '';
     if (!viteGeminiKey) {
       const fallback = buildSmartFallbackReply(latestText, items, supportCfg);
       return typeof fallback === 'string' ? { reply: fallback, items: [] } : fallback;

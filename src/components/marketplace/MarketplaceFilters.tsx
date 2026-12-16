@@ -194,6 +194,7 @@ export const MarketplaceFilters: React.FC<MarketplaceFiltersProps> = ({
             type="text"
             value={searchDraft}
             onChange={(e) => setSearchDraft(e.target.value)}
+            aria-label={tr('Search marketplace gear', 'Rechercher du matériel', 'البحث عن المعدات')}
             placeholder={tr(
               'Search cameras, drills, tents...',
               'Chercher caméras, perceuses, tentes...',

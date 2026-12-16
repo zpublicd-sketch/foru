@@ -47,6 +47,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [voluntarySignOut, setVoluntarySignOut] = useState(false);
   const [loading, setLoading] = useState(true);
   const [oauthRedirectReady, setOauthRedirectReady] = useState(() => {
     if (initialAuthUrl.isEmailType) return false;
@@ -373,7 +374,12 @@ export function AuthProvider({ children }) {
     [user?.id]
   );
 
+  const clearVoluntarySignOut = useCallback(() => {
+    setVoluntarySignOut(false);
+  }, []);
+
   const signOut = useCallback(async () => {
+    setVoluntarySignOut(true);
     if (supabase) {
       try {
         await supabase.auth.signOut({ scope: 'local' });
@@ -414,6 +420,8 @@ export function AuthProvider({ children }) {
       switchAccountMode,
       setSelfDeleting,
       signOut,
+      voluntarySignOut,
+      clearVoluntarySignOut,
     }),
     [
       session,
@@ -430,6 +438,8 @@ export function AuthProvider({ children }) {
       switchAccountMode,
       setSelfDeleting,
       signOut,
+      voluntarySignOut,
+      clearVoluntarySignOut,
     ]
   );
 

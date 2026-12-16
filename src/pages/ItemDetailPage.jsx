@@ -803,7 +803,10 @@ export function ItemDetailPage() {
                     <Star className="w-4 h-4 fill-amber-400" /> {item.owner?.rating_avg || '5.0'}
                   </span>
                   <p className="text-[11px] text-slate-400">
-                    {ownerReviews.length} {tr('reviews', 'avis', 'تقييمات')}
+                    {ownerReviews.length}{' '}
+                    {ownerReviews.length === 1
+                      ? tr('review', 'avis', 'تقييم')
+                      : tr('reviews', 'avis', 'تقييمات')}
                   </p>
                 </div>
                 <Link
