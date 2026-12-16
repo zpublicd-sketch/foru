@@ -178,18 +178,13 @@ export function AdminDashboardPage() {
       const nextMap = {};
       for (const row of data) {
         if (!row?.user_id) continue;
-        const isCurrentlyOpen =
-          activeChatRef.current.activeTab === 'chat' &&
-          ((row.conversation_id && activeChatRef.current.activeConvId === row.conversation_id) ||
-            activeChatRef.current.chatTargetUserId === row.user_id);
-
         nextMap[row.user_id] = {
           conversationId: row.conversation_id,
           userId: row.user_id,
           lastMessageContent: row.last_message_content || '',
           lastMessageSenderId: row.last_message_sender_id || null,
           lastMessageAt: row.last_message_at || null,
-          unreadCount: isCurrentlyOpen ? 0 : Number(row.unread_count || 0),
+          unreadCount: Number(row.unread_count || 0),
         };
       }
       setAdminInboxMap(nextMap);
@@ -275,7 +270,12 @@ export function AdminDashboardPage() {
         if (!otherUserId || adminIdsRef.current.has(otherUserId)) return;
 
         const isFromUser = !senderIsAdmin;
+        const isPageFocused =
+          typeof document !== 'undefined' &&
+          document.visibilityState === 'visible' &&
+          document.hasFocus();
         const isCurrentlyOpen =
+          isPageFocused &&
           activeChatRef.current.activeTab === 'chat' &&
           ((incoming.conversation_id && activeChatRef.current.activeConvId === incoming.conversation_id) ||
             activeChatRef.current.chatTargetUserId === otherUserId);
@@ -1116,11 +1116,19 @@ export function AdminDashboardPage() {
                 <span className="relative z-10">{tb.label}</span>
                 {tb.alertDot && (
                   <span
-                    aria-label="Maintenance mode active"
+                    aria-label="Unread alert active"
                     className="relative z-10 flex h-2 w-2"
                   >
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
+                    <span
+                      className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                        active ? 'bg-white' : 'bg-amber-400'
+                      }`}
+                    />
+                    <span
+                      className={`relative inline-flex rounded-full h-2 w-2 ${
+                        active ? 'bg-white' : 'bg-rose-500'
+                      }`}
+                    />
                   </span>
                 )}
                 {tb.badge > 0 && (
@@ -1965,13 +1973,26 @@ export function AdminDashboardPage() {
 
           <SpotlightCard className="lg:col-span-8" innerClassName="p-5 sm:p-6">
             {activeConvId && chatTargetUser ? (
-              <DirectChatBox
-                conversationId={activeConvId}
-                otherUser={chatTargetUser}
-                isAdminThread
-                heightClass="h-[480px]"
-                headerSubtitle={`${chatTargetUser.email} • ${chatTargetUser.city || 'Casablanca'}`}
-              />
+              <div
+                onClick={() => {
+                  if ((adminInboxMap[chatTargetUser.id]?.unreadCount || 0) > 0) {
+                    markAdminChatRead(activeConvId, chatTargetUser.id);
+                  }
+                }}
+                onFocusCapture={() => {
+                  if ((adminInboxMap[chatTargetUser.id]?.unreadCount || 0) > 0) {
+                    markAdminChatRead(activeConvId, chatTargetUser.id);
+                  }
+                }}
+              >
+                <DirectChatBox
+                  conversationId={activeConvId}
+                  otherUser={chatTargetUser}
+                  isAdminThread
+                  heightClass="h-[480px]"
+                  headerSubtitle={`${chatTargetUser.email} • ${chatTargetUser.city || 'Casablanca'}`}
+                />
+              </div>
             ) : (
               <div className="h-[480px] flex flex-col items-center justify-center text-center text-xs text-slate-400 gap-2">
                 <MessageSquare className="w-8 h-8 opacity-40" />
