@@ -1,0 +1,1208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LOOPA — Logo, Platform QR &amp; 3-Language Feature Guides Loop</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <style>
+      :root {
+        --obsidian: #090b10;
+        --elevated: #11141d;
+        --rose: #e84393;
+        --amber: #f97316;
+        --eco: #10b981;
+        --eco-light: #34d399;
+        --loop-grad: linear-gradient(135deg, #e84393 0%, #f97316 100%);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--obsidian);
+        color: #f8fafc;
+        font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+      }
+
+      .cinema-viewport {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--obsidian);
+        overflow: hidden;
+      }
+
+      /* Full-Bleed Animated Canvas & Architectural Overlays */
+      #bg-canvas {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        z-index: 1;
+        pointer-events: none;
+      }
+
+      .arch-grid {
+        position: fixed;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        background-image:
+          radial-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px),
+          linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+        background-size: 48px 48px, 192px 192px, 192px 192px;
+        mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 40%, transparent 100%);
+        -webkit-mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 40%, transparent 100%);
+      }
+
+      .zellige-watermark {
+        position: fixed;
+        width: 560px;
+        height: 560px;
+        opacity: 0.045;
+        z-index: 2;
+        pointer-events: none;
+      }
+
+      .grain-overlay {
+        position: fixed;
+        inset: -50%;
+        width: 200%;
+        height: 200%;
+        z-index: 90;
+        pointer-events: none;
+        opacity: 0.03;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+        animation: grainShift 0.35s steps(4) infinite;
+      }
+
+      @keyframes grainShift {
+        0% { transform: translate(0, 0); }
+        25% { transform: translate(-2%, 1.5%); }
+        50% { transform: translate(1.5%, -2%); }
+        75% { transform: translate(-1%, -1.5%); }
+        100% { transform: translate(2%, 1%); }
+      }
+
+      .stage-vignette {
+        position: fixed;
+        inset: 0;
+        z-index: 85;
+        pointer-events: none;
+        background: radial-gradient(ellipse 96% 92% at 50% 50%, transparent 65%, rgba(5, 5, 7, 0.55) 100%);
+      }
+
+      /* Centered Responsive 1920x1080 Content Stage */
+      .cinema-stage {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        flex-shrink: 0;
+        transform-origin: center center;
+        background: transparent;
+        z-index: 10;
+        will-change: transform;
+      }
+
+      .stage-inner {
+        width: 100%;
+        height: 100%;
+        padding: 46px 96px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+      }
+
+      .text-grad {
+        background: var(--loop-grad);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+
+      /* =====================================================================
+         TOP HERO DECK: LOGO + TAGLINE + MAIN PLATFORM QR
+         ===================================================================== */
+      .hero-brand-deck {
+        position: relative;
+        width: 100%;
+        max-width: 1680px;
+        height: 336px;
+        border-radius: 38px;
+        background: rgba(17, 20, 29, 0.68);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(28px);
+        -webkit-backdrop-filter: blur(28px);
+        box-shadow:
+          0 40px 110px rgba(0, 0, 0, 0.7),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        display: grid;
+        grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.68fr);
+        align-items: center;
+        padding: 32px 50px;
+        gap: 36px;
+        overflow: hidden;
+      }
+
+      .deck-spotlight {
+        position: absolute;
+        top: 50%;
+        left: 22%;
+        width: 620px;
+        height: 620px;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(232, 67, 147, 0.22) 0%, rgba(249, 115, 22, 0.12) 45%, transparent 72%);
+        filter: blur(48px);
+        pointer-events: none;
+        will-change: transform, opacity;
+      }
+
+      .deck-divider {
+        position: absolute;
+        top: 15%;
+        bottom: 15%;
+        left: 65.5%;
+        width: 1px;
+        background: linear-gradient(
+          to bottom,
+          transparent 0%,
+          rgba(255, 255, 255, 0.14) 25%,
+          rgba(232, 67, 147, 0.4) 50%,
+          rgba(255, 255, 255, 0.14) 75%,
+          transparent 100%
+        );
+        pointer-events: none;
+      }
+
+      .hero-left {
+        position: relative;
+        z-index: 4;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 16px;
+      }
+
+      .brand-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        padding: 7px 18px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 13px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #cbd5e1;
+      }
+
+      .hero-title-row {
+        display: flex;
+        align-items: center;
+        gap: 36px;
+        flex-wrap: nowrap;
+      }
+
+      .logo-float-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        will-change: transform;
+      }
+
+      .orbital-backdrop {
+        position: absolute;
+        left: -94px;
+        top: 50%;
+        width: 280px;
+        height: 280px;
+        transform: translateY(-50%);
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      .logo-lockup {
+        position: relative;
+        z-index: 3;
+        display: inline-flex;
+        align-items: center;
+        gap: 20px;
+        direction: ltr;
+        padding: 12px 22px 12px 12px;
+        border-radius: 26px;
+        overflow: hidden;
+      }
+
+      .logo-shimmer {
+        position: absolute;
+        inset: -30% -50%;
+        background: linear-gradient(
+          118deg,
+          transparent 36%,
+          rgba(255, 255, 255, 0.35) 48%,
+          rgba(255, 255, 255, 0.85) 50%,
+          rgba(255, 255, 255, 0.3) 52%,
+          transparent 64%
+        );
+        transform: skewX(-18deg);
+        pointer-events: none;
+        mix-blend-mode: overlay;
+        will-change: transform, opacity;
+      }
+
+      .brand-wordmark {
+        font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
+        font-weight: 800;
+        font-size: 76px;
+        letter-spacing: -0.045em;
+        line-height: 0.95;
+        color: #ffffff;
+      }
+
+      .hero-tagline-block {
+        padding-left: 30px;
+        border-left: 1px solid rgba(255, 255, 255, 0.14);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .brand-tagline {
+        font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
+        font-weight: 800;
+        font-size: 32px;
+        letter-spacing: -0.03em;
+        line-height: 1.08;
+        color: #f8fafc;
+        white-space: nowrap;
+      }
+
+      .brand-sub {
+        font-size: 17px;
+        color: #94a3b8;
+        line-height: 1.4;
+        max-width: 520px;
+      }
+
+      .brand-metrics {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 2px;
+      }
+
+      .metric-chip {
+        padding: 7px 15px;
+        border-radius: 999px;
+        background: rgba(9, 11, 16, 0.65);
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 13px;
+        font-weight: 600;
+        color: #e2e8f0;
+      }
+
+      /* Main Platform QR Right Side */
+      .hero-qr-zone {
+        position: relative;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+      }
+
+      .main-qr-aura {
+        position: absolute;
+        width: 300px;
+        height: 300px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(232, 67, 147, 0.28) 0%, rgba(249, 115, 22, 0.15) 45%, transparent 72%);
+        filter: blur(36px);
+        pointer-events: none;
+      }
+
+      .main-qr-levitate {
+        position: relative;
+        will-change: transform;
+      }
+
+      .main-qr-frame {
+        position: relative;
+        padding: 18px;
+        border-radius: 28px;
+        background: rgba(23, 26, 35, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow:
+          0 24px 64px rgba(0, 0, 0, 0.65),
+          inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 11px;
+      }
+
+      .qr-white-box {
+        position: relative;
+        background: #ffffff;
+        padding: 14px;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.26);
+      }
+
+      .main-qr-img {
+        display: block;
+        width: 176px;
+        height: 176px;
+        object-fit: contain;
+        image-rendering: -webkit-optimize-contrast;
+      }
+
+      .main-qr-caption {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      .scan-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.14);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #34d399;
+      }
+
+      .scan-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #10b981;
+        box-shadow: 0 0 12px #10b981;
+      }
+
+      .main-app-title {
+        font-family: 'Syne', sans-serif;
+        font-weight: 800;
+        font-size: 24px;
+        color: #ffffff;
+        line-height: 1.15;
+      }
+
+      .main-app-url {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 14px;
+        color: #cbd5e1;
+      }
+
+      /* =====================================================================
+         SECTION DIVIDER BAR
+         ===================================================================== */
+      .guides-divider {
+        width: 100%;
+        max-width: 1680px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .divider-line {
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.16) 50%, transparent 100%);
+      }
+
+      .divider-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 22px;
+        border-radius: 999px;
+        background: rgba(17, 20, 29, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #e2e8f0;
+      }
+
+      /* =====================================================================
+         BOTTOM ROW: 3 GUIDE QR CARDS SIDE-BY-SIDE (EN | FR | AR)
+         ===================================================================== */
+      .guides-grid {
+        width: 100%;
+        max-width: 1680px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 32px;
+        align-items: stretch;
+      }
+
+      .guide-card {
+        position: relative;
+        border-radius: 34px;
+        padding: 26px 28px;
+        background: rgba(17, 20, 29, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        box-shadow:
+          0 32px 84px rgba(0, 0, 0, 0.65),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        overflow: hidden;
+        will-change: transform, border-color, box-shadow;
+      }
+
+      .guide-card-glow {
+        position: absolute;
+        top: -90px;
+        left: 50%;
+        width: 340px;
+        height: 220px;
+        transform: translateX(-50%);
+        border-radius: 50%;
+        filter: blur(55px);
+        opacity: 0.24;
+        pointer-events: none;
+        will-change: opacity, transform;
+      }
+
+      .guide-head {
+        position: relative;
+        z-index: 3;
+        width: 100%;
+        min-height: 112px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        text-align: center;
+        gap: 8px;
+      }
+
+      .guide-lang-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 16px;
+        border-radius: 999px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .guide-title {
+        font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
+        font-weight: 800;
+        font-size: 24px;
+        letter-spacing: -0.025em;
+        line-height: 1.18;
+        color: #ffffff;
+        white-space: nowrap;
+      }
+
+      .guide-sub {
+        font-size: 14.5px;
+        color: #94a3b8;
+        line-height: 1.38;
+        max-width: 380px;
+      }
+
+      /* Arabic Typography Overrides (Cairo Font, Native RTL) */
+      .guide-card[dir='rtl'] .guide-lang-pill,
+      .guide-card[dir='rtl'] .guide-title,
+      .guide-card[dir='rtl'] .guide-sub,
+      .guide-card[dir='rtl'] .guide-foot {
+        font-family: 'Cairo', 'Plus Jakarta Sans', sans-serif;
+        letter-spacing: 0;
+        text-transform: none;
+      }
+      .guide-card[dir='rtl'] .guide-title {
+        font-weight: 800;
+        font-size: 28px;
+      }
+      .guide-card[dir='rtl'] .guide-lang-pill {
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .guide-card[dir='rtl'] .guide-sub {
+        font-size: 15.5px;
+        font-weight: 600;
+      }
+      .guide-card[dir='rtl'] .guide-foot {
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      /* Crisp Scannable Guide QR Frame */
+      .guide-qr-shell {
+        position: relative;
+        z-index: 3;
+        padding: 16px;
+        border-radius: 26px;
+        background: rgba(9, 11, 16, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+      }
+
+      .guide-qr-white {
+        position: relative;
+        background: #ffffff;
+        padding: 16px;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+      }
+
+      .guide-qr-img {
+        display: block;
+        width: 224px;
+        height: 224px;
+        object-fit: contain;
+        image-rendering: pixelated;
+        transform: none;
+        filter: none;
+      }
+
+      /* Corner Reticles */
+      .reticle {
+        position: absolute;
+        width: 24px;
+        height: 24px;
+        pointer-events: none;
+        will-change: opacity;
+      }
+      .reticle-tl { top: 8px; left: 8px; border-top: 2.5px solid #e84393; border-left: 2.5px solid #e84393; border-top-left-radius: 10px; }
+      .reticle-tr { top: 8px; right: 8px; border-top: 2.5px solid #f97316; border-right: 2.5px solid #f97316; border-top-right-radius: 10px; }
+      .reticle-bl { bottom: 8px; left: 8px; border-bottom: 2.5px solid #f97316; border-left: 2.5px solid #f97316; border-bottom-left-radius: 10px; }
+      .reticle-br { bottom: 8px; right: 8px; border-bottom: 2.5px solid #10b981; border-right: 2.5px solid #10b981; border-bottom-right-radius: 10px; }
+
+      /* Silky Vertical Scan Beam */
+      .qr-scan-beam {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        top: 0;
+        height: 50px;
+        pointer-events: none;
+        background: linear-gradient(
+          to bottom,
+          rgba(232, 67, 147, 0) 0%,
+          rgba(232, 67, 147, 0.22) 60%,
+          rgba(249, 115, 22, 0.52) 95%,
+          rgba(255, 255, 255, 0.85) 100%
+        );
+        border-bottom: 2px solid rgba(232, 67, 147, 0.9);
+        box-shadow: 0 6px 18px rgba(232, 67, 147, 0.32);
+        opacity: 0;
+        will-change: transform, opacity;
+      }
+
+      .guide-foot {
+        position: relative;
+        z-index: 3;
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        padding: 7px 16px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #e2e8f0;
+      }
+
+      /* Hidden Control Bar (toggleable via 'H') */
+      .cinema-controls {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%) translateY(0);
+        z-index: 999;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 14px;
+        border-radius: 999px;
+        background: rgba(17, 20, 29, 0.84);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+      }
+
+      .cinema-controls.is-hidden {
+        display: none;
+      }
+
+      .ctrl-btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f8fafc;
+        height: 36px;
+        min-width: 36px;
+        padding: 0 12px;
+        border-radius: 999px;
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+      .ctrl-btn.is-accent {
+        background: var(--loop-grad);
+        border: none;
+        color: #fff;
+      }
+      .ctrl-loop-tag {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        color: #94a3b8;
+        padding: 0 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="cinema-viewport">
+      <!-- Living Full-Bleed 60fps Canvas & Architectural Grid -->
+      <canvas id="bg-canvas"></canvas>
+      <div class="arch-grid"></div>
+
+      <!-- Subtle Zellige Geometric Watermarks -->
+      <svg class="zellige-watermark" style="top:-120px;right:-120px;" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
+        <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
+        <polygon points="100,34 118,82 166,100 118,118 100,166 82,118 34,100 82,82" />
+        <circle cx="100" cy="100" r="64" stroke-dasharray="4 6" />
+      </svg>
+      <svg class="zellige-watermark" style="bottom:-140px;left:-140px;" viewBox="0 0 200 200" fill="none" stroke="white" stroke-width="1">
+        <polygon points="100,12 124,76 188,100 124,124 100,188 76,124 12,100 76,76" />
+        <circle cx="100" cy="100" r="80" stroke-dasharray="3 7" />
+      </svg>
+
+      <!-- Centered Content Stage -->
+      <section class="cinema-stage" id="stage" aria-label="LOOPA Brand, App QR and 3-Language Feature Guides">
+        <div class="stage-inner">
+          <!-- 1. TOP HERO DECK: LOGO + MAIN WEBSITE QR -->
+          <div class="hero-brand-deck">
+            <div class="deck-spotlight" id="deck-spotlight"></div>
+            <div class="deck-divider"></div>
+
+            <div class="hero-left">
+              <div class="brand-kicker">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2.4">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+                <span>Morocco · Smart Peer-to-Peer Rental Ecosystem</span>
+              </div>
+
+              <div class="hero-title-row">
+                <div class="logo-float-wrap" id="logo-float">
+                  <svg class="orbital-backdrop" viewBox="0 0 400 400" fill="none" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="orbGradA" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#E84393" stop-opacity="0.65" />
+                        <stop offset="100%" stop-color="#F97316" stop-opacity="0.15" />
+                      </linearGradient>
+                      <linearGradient id="orbGradB" x1="100%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#10B981" stop-opacity="0.55" />
+                        <stop offset="100%" stop-color="#E84393" stop-opacity="0.1" />
+                      </linearGradient>
+                    </defs>
+                    <g id="orbit-outer">
+                      <circle cx="200" cy="200" r="182" stroke="url(#orbGradA)" stroke-width="1.5" stroke-dasharray="14 12" />
+                      <circle cx="200" cy="18" r="4.5" fill="#E84393" />
+                    </g>
+                    <g id="orbit-inner">
+                      <circle cx="200" cy="200" r="138" stroke="url(#orbGradB)" stroke-width="1.7" stroke-dasharray="90 220" stroke-linecap="round" />
+                      <circle cx="200" cy="338" r="4" fill="#F97316" />
+                    </g>
+                  </svg>
+
+                  <div class="logo-lockup">
+                    <div class="logo-shimmer" id="logo-shimmer"></div>
+                    <svg width="88" height="88" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <defs>
+                        <linearGradient id="loopaLoopGrad" x1="4" y1="6" x2="44" y2="42" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" stop-color="#E84393" />
+                          <stop offset="100%" stop-color="#F97316" />
+                        </linearGradient>
+                      </defs>
+                      <circle cx="24" cy="24" r="21" stroke="url(#loopaLoopGrad)" stroke-width="2.5" stroke-opacity="0.28" />
+                      <path d="M11.5 22.5C12.3 15.6 18.2 10.5 25.2 10.5C30.4 10.5 34.9 13.3 37.2 17.5" stroke="url(#loopaLoopGrad)" stroke-width="3.5" stroke-linecap="round" />
+                      <path d="M38.5 11.5L38 18.4L31.2 17.6" stroke="url(#loopaLoopGrad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M36.5 25.5C35.7 32.4 29.8 37.5 22.8 37.5C17.6 37.5 13.1 34.7 10.8 30.5" stroke="url(#loopaLoopGrad)" stroke-width="3.5" stroke-linecap="round" />
+                      <path d="M9.5 36.5L10 29.6L16.8 30.4" stroke="url(#loopaLoopGrad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+                      <circle cx="24" cy="24" r="3.2" fill="url(#loopaLoopGrad)" />
+                    </svg>
+                    <span class="brand-wordmark">LOOPA</span>
+                  </div>
+                </div>
+
+                <div class="hero-tagline-block">
+                  <h1 class="brand-tagline">
+                    DON’T BUY IT.<br />
+                    <span class="text-grad">LOOP IT.</span>
+                  </h1>
+                  <p class="brand-sub">
+                    Rent cameras, tools &amp; gear locally across 36 Moroccan cities — or earn MAD from idle equipment.
+                  </p>
+                </div>
+              </div>
+
+              <div class="brand-metrics">
+                <span class="metric-chip" style="color: #34d399; border-color: rgba(16, 185, 129, 0.3);">Save up to 80%</span>
+                <span class="metric-chip" style="color: #fbbf24; border-color: rgba(245, 158, 11, 0.3);">8 Pts = 1 MAD</span>
+                <span class="metric-chip">Escrow &amp; OTP Protected</span>
+                <span class="metric-chip">Casablanca · Rabat · Marrakech · Tangier</span>
+              </div>
+            </div>
+
+            <!-- Main App QR Code -->
+            <div class="hero-qr-zone">
+              <div class="main-qr-aura" id="main-qr-aura"></div>
+              <div class="main-qr-levitate" id="main-qr-levitate">
+                <div class="main-qr-frame">
+                  <div class="reticle reticle-tl"></div>
+                  <div class="reticle reticle-tr"></div>
+                  <div class="reticle reticle-bl"></div>
+                  <div class="reticle reticle-br"></div>
+                  <div class="qr-white-box">
+                    <img src="../public/qr-code.jpg" alt="Scan to open LOOPA Web App" class="main-qr-img" />
+                    <div class="qr-scan-beam" id="beam-main"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="main-qr-caption">
+                <span class="scan-pill">
+                  <span class="scan-dot scan-dot-anim"></span>
+                  <span>Live Web App</span>
+                </span>
+                <div class="main-app-title">Try LOOPA<br />on Your Phone</div>
+                <div class="main-app-url">loopa-loop-it.vercel.app</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. SECTION DIVIDER -->
+          <div class="guides-divider">
+            <div class="divider-line"></div>
+            <div class="divider-pill">
+              <span style="color: #e84393;">●</span>
+              <span>Official Feature Guides (23 Pages) · Scan Your Preferred Language</span>
+              <span style="color: #10b981;">●</span>
+            </div>
+            <div class="divider-line"></div>
+          </div>
+
+          <!-- 3. BOTTOM ROW: 3 GUIDE QR CARDS SIDE-BY-SIDE -->
+          <div class="guides-grid">
+            <!-- EN GUIDE CARD -->
+            <article class="guide-card" id="guide-card-en" dir="ltr" lang="en">
+              <div class="guide-card-glow" style="background: #e84393;"></div>
+              <header class="guide-head">
+                <span
+                  class="guide-lang-pill"
+                  style="background: rgba(232, 67, 147, 0.14); border: 1px solid rgba(232, 67, 147, 0.35); color: #f472b6;"
+                >
+                  EN · English Edition · PDF
+                </span>
+                <h2 class="guide-title">Platform Feature Guide</h2>
+                <p class="guide-sub">Complete 23-page guide for visitors, members &amp; admins</p>
+              </header>
+
+              <div class="guide-qr-shell">
+                <div class="reticle reticle-tl"></div>
+                <div class="reticle reticle-tr"></div>
+                <div class="reticle reticle-bl"></div>
+                <div class="reticle reticle-br"></div>
+                <div class="guide-qr-white">
+                  <img src="./qr-guide-en.png" alt="QR Code for LOOPA English PDF Guide" class="guide-qr-img" />
+                  <div class="qr-scan-beam" id="beam-en"></div>
+                </div>
+              </div>
+
+              <footer class="guide-foot">
+                <span class="scan-dot scan-dot-anim" style="background: #e84393; box-shadow: 0 0 12px #e84393;"></span>
+                <span>Scan for English Guide</span>
+              </footer>
+            </article>
+
+            <!-- FR GUIDE CARD -->
+            <article class="guide-card" id="guide-card-fr" dir="ltr" lang="fr">
+              <div class="guide-card-glow" style="background: #f97316;"></div>
+              <header class="guide-head">
+                <span
+                  class="guide-lang-pill"
+                  style="background: rgba(249, 115, 22, 0.14); border: 1px solid rgba(249, 115, 22, 0.35); color: #fb923c;"
+                >
+                  FR · Édition Française · PDF
+                </span>
+                <h2 class="guide-title">Guide des Fonctionnalités</h2>
+                <p class="guide-sub">Présentation complète en 23 pages : visiteurs, membres &amp; admin</p>
+              </header>
+
+              <div class="guide-qr-shell">
+                <div class="reticle reticle-tl"></div>
+                <div class="reticle reticle-tr"></div>
+                <div class="reticle reticle-bl"></div>
+                <div class="reticle reticle-br"></div>
+                <div class="guide-qr-white">
+                  <img src="./qr-guide-fr.png" alt="Code QR du Guide LOOPA en Français (PDF)" class="guide-qr-img" />
+                  <div class="qr-scan-beam" id="beam-fr"></div>
+                </div>
+              </div>
+
+              <footer class="guide-foot">
+                <span class="scan-dot scan-dot-anim" style="background: #f97316; box-shadow: 0 0 12px #f97316;"></span>
+                <span>Scanner pour le Guide FR</span>
+              </footer>
+            </article>
+
+            <!-- AR GUIDE CARD -->
+            <article class="guide-card" id="guide-card-ar" dir="rtl" lang="ar">
+              <div class="guide-card-glow" style="background: #10b981;"></div>
+              <header class="guide-head">
+                <span
+                  class="guide-lang-pill"
+                  style="background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); color: #34d399;"
+                >
+                  AR · النسخة العربية · PDF
+                </span>
+                <h2 class="guide-title">الدليل الشامل لميزات المنصة</h2>
+                <p class="guide-sub">شرح متكامل من 23 صفحة لشاشات الزوار والأعضاء والإدارة</p>
+              </header>
+
+              <div class="guide-qr-shell" dir="ltr">
+                <div class="reticle reticle-tl"></div>
+                <div class="reticle reticle-tr"></div>
+                <div class="reticle reticle-bl"></div>
+                <div class="reticle reticle-br"></div>
+                <div class="guide-qr-white">
+                  <img src="./qr-guide-ar.png" alt="رمز QR للدليل العربي لمنصة LOOPA" class="guide-qr-img" />
+                  <div class="qr-scan-beam" id="beam-ar"></div>
+                </div>
+              </div>
+
+              <footer class="guide-foot">
+                <span class="scan-dot scan-dot-anim"></span>
+                <span>امسح الرمز لفتح الدليل</span>
+              </footer>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <div class="grain-overlay"></div>
+      <div class="stage-vignette"></div>
+    </main>
+
+    <!-- Hidden Control Pill (toggle via 'H') -->
+    <div class="cinema-controls is-hidden" id="controls" role="region" aria-label="Loop Controls">
+      <button class="ctrl-btn is-accent" id="btn-play" title="Play / Pause (Space)" aria-label="Play or Pause">
+        <span id="icon-play">❚❚</span>
+      </button>
+      <button class="ctrl-btn" id="btn-replay" title="Replay (R)" aria-label="Replay">↻</button>
+      <span class="ctrl-loop-tag">∞ INFINITY LOOP</span>
+      <button class="ctrl-btn" id="btn-full" title="Fullscreen (F)" aria-label="Fullscreen">⛶</button>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // ------------------------------------------------------------------
+        // 1. FULL-BLEED RESPONSIVE SCALING & LIVING 60FPS AURORA CANVAS
+        // ------------------------------------------------------------------
+        const stage = document.getElementById('stage');
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function fitStage() {
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.max(1, Math.floor(vw * dpr));
+          canvas.height = Math.max(1, Math.floor(vh * dpr));
+          const scale = Math.min(vw / 1920, vh / 1080);
+          stage.style.transform = 'scale(' + scale.toFixed(5) + ')';
+        }
+        window.addEventListener('resize', fitStage);
+        fitStage();
+
+        const blobs = [
+          { rx: 0.22, ry: 0.26, r: 0.34, color: 'rgba(232, 67, 147, 0.20)', sx: 0.19, sy: 0.15, px: 0.0, py: 1.0 },
+          { rx: 0.78, ry: 0.68, r: 0.36, color: 'rgba(249, 115, 22, 0.16)', sx: 0.16, sy: 0.21, px: 2.3, py: 0.5 },
+          { rx: 0.50, ry: 0.84, r: 0.30, color: 'rgba(16, 185, 129, 0.13)', sx: 0.14, sy: 0.17, px: 4.1, py: 2.8 },
+        ];
+
+        const particles = Array.from({ length: 56 }, (_, i) => ({
+          x: Math.random(),
+          y: Math.random(),
+          r: 1.2 + (i % 5) * 0.85,
+          vx: (Math.random() - 0.5) * 0.00014,
+          vy: -0.00010 - Math.random() * 0.00020,
+          baseAlpha: 0.18 + (i % 4) * 0.1,
+          tint: i % 3 === 0 ? '#E84393' : i % 3 === 1 ? '#F97316' : '#34D399',
+        }));
+
+        let isPaused = false;
+        let simTime = 0;
+        let lastTs = performance.now();
+
+        function renderCanvas(nowMs) {
+          const dt = Math.min(0.05, (nowMs - lastTs) * 0.001);
+          lastTs = nowMs;
+          if (!isPaused) simTime += dt;
+
+          const w = canvas.width;
+          const h = canvas.height;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const span = Math.max(w, h);
+          ctx.clearRect(0, 0, w, h);
+
+          for (let i = 0; i < blobs.length; i++) {
+            const b = blobs[i];
+            const cx = (b.rx + Math.sin(simTime * b.sx + b.px) * 0.08) * w;
+            const cy = (b.ry + Math.cos(simTime * b.sy + b.py) * 0.08) * h;
+            const rad = b.r * span * (1 + Math.sin(simTime * 0.3 + i) * 0.07);
+            const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+            g.addColorStop(0, b.color);
+            g.addColorStop(1, 'rgba(9, 11, 16, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, w, h);
+          }
+
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            if (!isPaused) {
+              p.x += p.vx;
+              p.y += p.vy;
+              if (p.y < 0) p.y += 1;
+              if (p.x < 0) p.x += 1;
+              if (p.x > 1) p.x -= 1;
+            }
+            const edgeFade = Math.sin(p.y * Math.PI);
+            const shimmer = 0.7 + 0.3 * Math.sin(simTime * 1.5 + i);
+            ctx.save();
+            ctx.globalAlpha = p.baseAlpha * edgeFade * shimmer;
+            ctx.fillStyle = p.tint;
+            ctx.beginPath();
+            ctx.arc(p.x * w, p.y * h, p.r * dpr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          requestAnimationFrame(renderCanvas);
+        }
+        requestAnimationFrame(renderCanvas);
+
+        // ------------------------------------------------------------------
+        // 2. SEAMLESS INFINITY GSAP CHOREOGRAPHY (60FPS ENDLESS LOOP)
+        // ------------------------------------------------------------------
+        const loopAnimations = [];
+
+        // A. Gentle Breathing Float on Hero Logo & Main QR
+        loopAnimations.push(
+          gsap.fromTo('#logo-float', { y: 5 }, { y: -6, duration: 3.4, ease: 'sine.inOut', repeat: -1, yoyo: true })
+        );
+        loopAnimations.push(
+          gsap.fromTo('#main-qr-levitate', { y: -5 }, { y: 5, duration: 3.4, ease: 'sine.inOut', repeat: -1, yoyo: true })
+        );
+
+        // B. Counter-Rotating Orbital Rings Behind Logo
+        loopAnimations.push(
+          gsap.to('#orbit-outer', { rotation: 360, transformOrigin: '200px 200px', duration: 24, ease: 'none', repeat: -1 })
+        );
+        loopAnimations.push(
+          gsap.to('#orbit-inner', { rotation: -360, transformOrigin: '200px 200px', duration: 16, ease: 'none', repeat: -1 })
+        );
+
+        // C. Metallic Shimmer Sweep Across Logo Wordmark
+        const shimmerTL = gsap.timeline({ repeat: -1 });
+        shimmerTL
+          .set('#logo-shimmer', { xPercent: -150, opacity: 0 })
+          .to('#logo-shimmer', { opacity: 1, duration: 0.25, ease: 'power1.in' }, 0.4)
+          .to('#logo-shimmer', { xPercent: 180, duration: 1.5, ease: 'power1.inOut' }, 0.4)
+          .to('#logo-shimmer', { opacity: 0, duration: 0.25, ease: 'power1.out' }, 1.65)
+          .to({}, { duration: 2.3 });
+        loopAnimations.push(shimmerTL);
+
+        // D. Ambient Spotlight & Aura Pulse
+        loopAnimations.push(
+          gsap.fromTo(
+            '#deck-spotlight',
+            { xPercent: -12, opacity: 0.7 },
+            { xPercent: 120, opacity: 0.95, duration: 6.0, ease: 'sine.inOut', repeat: -1, yoyo: true }
+          )
+        );
+        loopAnimations.push(
+          gsap.fromTo('#main-qr-aura', { scale: 0.9, opacity: 0.7 }, { scale: 1.1, opacity: 1, duration: 3.2, ease: 'sine.inOut', repeat: -1, yoyo: true })
+        );
+
+        // E. Corner Reticles & Scan Dot Pulse
+        loopAnimations.push(
+          gsap.fromTo('.reticle', { opacity: 0.5 }, { opacity: 1, duration: 1.8, ease: 'sine.inOut', repeat: -1, yoyo: true, stagger: 0.12 })
+        );
+        loopAnimations.push(
+          gsap.fromTo('.scan-dot-anim', { scale: 0.85, opacity: 0.7 }, { scale: 1.32, opacity: 1, duration: 1.15, ease: 'sine.inOut', repeat: -1, yoyo: true, stagger: 0.25 })
+        );
+
+        // F. Staggered Gentle Wave Across the 3 Guide Cards (100% Flat & Scannable)
+        const cards = ['#guide-card-en', '#guide-card-fr', '#guide-card-ar'];
+        cards.forEach((sel, idx) => {
+          const anim = gsap.fromTo(
+            sel,
+            { y: 6 },
+            { y: -6, duration: 3.2, ease: 'sine.inOut', repeat: -1, yoyo: true, delay: idx * 0.7 }
+          );
+          loopAnimations.push(anim);
+        });
+
+        // G. Sequential Traveling Scan-Beam & Card Glow Sweep: Main -> EN -> FR -> AR -> Infinity
+        function createBeamSequence(beamSel, cardSel, glowColor, travelDist) {
+          const tl = gsap.timeline();
+          if (cardSel) {
+            tl.to(
+              cardSel,
+              {
+                borderColor: glowColor,
+                boxShadow: '0 32px 90px rgba(0,0,0,0.75), 0 0 42px ' + glowColor.replace('0.65', '0.24'),
+                duration: 0.45,
+                ease: 'sine.out',
+              },
+              0
+            );
+          }
+          tl.set(beamSel, { y: -54, opacity: 0 }, 0)
+            .to(beamSel, { opacity: 0.95, duration: 0.35, ease: 'power1.out' }, 0.12)
+            .to(beamSel, { y: travelDist, duration: 2.0, ease: 'sine.inOut' }, 0.12)
+            .to(beamSel, { opacity: 0, duration: 0.4, ease: 'power1.in' }, 1.72);
+          if (cardSel) {
+            tl.to(
+              cardSel,
+              {
+                borderColor: 'rgba(255, 255, 255, 0.12)',
+                boxShadow: '0 32px 84px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+                duration: 0.5,
+                ease: 'sine.inOut',
+              },
+              1.75
+            );
+          }
+          return tl;
+        }
+
+        const relayTL = gsap.timeline({ repeat: -1 });
+        relayTL
+          .add(createBeamSequence('#beam-main', null, '', 195), 0)
+          .add(createBeamSequence('#beam-en', '#guide-card-en', 'rgba(232, 67, 147, 0.65)', 240), 1.8)
+          .add(createBeamSequence('#beam-fr', '#guide-card-fr', 'rgba(249, 115, 22, 0.65)', 240), 3.6)
+          .add(createBeamSequence('#beam-ar', '#guide-card-ar', 'rgba(16, 185, 129, 0.65)', 240), 5.4)
+          .to({}, { duration: 0.6 });
+        loopAnimations.push(relayTL);
+
+        // ------------------------------------------------------------------
+        // 3. HIDDEN CONTROLS & SILENT KEYBOARD SHORTCUTS
+        // ------------------------------------------------------------------
+        const controls = document.getElementById('controls');
+        const btnPlay = document.getElementById('btn-play');
+        const iconPlay = document.getElementById('icon-play');
+        const btnReplay = document.getElementById('btn-replay');
+        const btnFull = document.getElementById('btn-full');
+
+        let forceHidden = true;
+
+        function togglePlay() {
+          isPaused = !isPaused;
+          loopAnimations.forEach((anim) => (isPaused ? anim.pause() : anim.resume()));
+          iconPlay.textContent = isPaused ? '▶' : '❚❚';
+        }
+
+        function replayLoop() {
+          isPaused = false;
+          simTime = 0;
+          loopAnimations.forEach((anim) => anim.restart());
+          iconPlay.textContent = '❚❚';
+        }
+
+        function toggleFullscreen() {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          } else {
+            document.exitFullscreen().catch(() => {});
+          }
+        }
+
+        btnPlay.addEventListener('click', togglePlay);
+        btnReplay.addEventListener('click', replayLoop);
+        btnFull.addEventListener('click', toggleFullscreen);
+
+        window.addEventListener('keydown', (e) => {
+          if (e.code === 'Space') {
+            e.preventDefault();
+            togglePlay();
+          } else if (e.key === 'r' || e.key === 'R') {
+            replayLoop();
+          } else if (e.key === 'f' || e.key === 'F') {
+            toggleFullscreen();
+          } else if (e.key === 'h' || e.key === 'H') {
+            forceHidden = !forceHidden;
+            controls.classList.toggle('is-hidden', forceHidden);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
