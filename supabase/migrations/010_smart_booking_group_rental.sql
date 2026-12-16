@@ -1592,7 +1592,7 @@ CREATE OR REPLACE FUNCTION public.create_booking_with_wallet(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
   v_item public.items%ROWTYPE;

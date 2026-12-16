@@ -105,6 +105,7 @@ export function AdminDashboardPage() {
   const [itemSearch, setItemSearch] = useState('');
   const [itemFilter, setItemFilter] = useState('all'); // all | reported | pending
   const [bookingSearch, setBookingSearch] = useState('');
+  const [reportFilter, setReportFilter] = useState('open'); // open | closed | all
 
   // Drawers / Modals
   const [inspectItem, setInspectItem] = useState(null);
@@ -539,7 +540,51 @@ export function AdminDashboardPage() {
     addToast({ title: `${targetProfile.email} -> ${nextRole}`, type: 'success' });
   };
 
-  const handleToggleSuspend = async (targetProfile, suspend, reason = '') => {
+  const resolveUserProfileReports = useCallback(
+    async ({ userId, reportId = null, resolutionNote = '', notifyBody = '' }) => {
+      if (!supabase || !userId) return;
+      let query = supabase
+        .from('reports')
+        .update({
+          status: 'resolved',
+          resolved_by: currentAdmin?.id || null,
+          resolution_note: resolutionNote,
+        })
+        .in('status', ['open', 'reviewing']);
+
+      if (reportId) {
+        query = query.or(`id.eq.${reportId},and(target_user_id.eq.${userId},target_type.eq.profile)`);
+      } else {
+        query = query.eq('target_user_id', userId).eq('target_type', 'profile');
+      }
+
+      const matchingOpen = reports.filter(
+        (r) =>
+          ['open', 'reviewing'].includes(r.status) &&
+          (r.id === reportId || (r.target_user_id === userId && r.target_type === 'profile'))
+      );
+
+      await query;
+
+      const reporterIds = [...new Set(matchingOpen.map((r) => r.reporter_id).filter(Boolean))];
+      if (reporterIds.length > 0 && notifyBody) {
+        await supabase.from('notifications').insert(
+          reporterIds.map((uid) => ({
+            user_id: uid,
+            title: 'Report Reviewed by Admin',
+            body: notifyBody,
+            message: notifyBody,
+            type: 'moderation',
+            link: '/dashboard?tab=notifications',
+            action_url: '/dashboard?tab=notifications',
+          }))
+        );
+      }
+    },
+    [currentAdmin?.id, reports]
+  );
+
+  const handleToggleSuspend = async (targetProfile, suspend, reason = '', reportId = null) => {
     if (!supabase || busyUserAction) return;
     if (targetProfile.id === currentAdmin?.id) {
       addToast({ title: tr('Cannot suspend your own admin account', 'Impossible de vous suspendre'), type: 'error' });
@@ -563,6 +608,12 @@ export function AdminDashboardPage() {
       reason: reason.trim() || undefined,
     });
     if (suspend) {
+      await resolveUserProfileReports({
+        userId: targetProfile.id,
+        reportId,
+        resolutionNote: `User suspended: ${reason.trim() || 'Admin moderation'}`,
+        notifyBody: `Admin reviewed your report against ${targetProfile.full_name || targetProfile.email} and suspended the account.`,
+      });
       const ch = supabase.channel(`force-logout-${targetProfile.id}`);
       ch.subscribe((st) => {
         if (st === 'SUBSCRIBED') {
@@ -595,6 +646,7 @@ export function AdminDashboardPage() {
     e.preventDefault();
     if (!supabase || !actionUserTarget?.profile || !actionNote.trim() || busyUserAction) return;
     const target = actionUserTarget.profile;
+    const reportId = actionUserTarget.reportId || null;
     setBusyUserAction(true);
     const { error } = await supabase
       .from('profiles')
@@ -611,6 +663,12 @@ export function AdminDashboardPage() {
       body: actionNote.trim(),
       type: 'edit_request',
       link: '/profile',
+    });
+    await resolveUserProfileReports({
+      userId: target.id,
+      reportId,
+      resolutionNote: `Profile edit requested: ${actionNote.trim()}`,
+      notifyBody: `Admin reviewed your report and requested a profile update from ${target.full_name || target.email}.`,
     });
     await logAudit('user_request_edit', 'profile', target.id, { email: target.email, note: actionNote.trim() });
     setActionUserTarget(null);
@@ -1688,18 +1746,57 @@ export function AdminDashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Structured Reports Queue (Items + User Profiles) */}
           <SpotlightCard className="lg:col-span-7" innerClassName="p-6 space-y-4">
-            <h2 className="font-display font-bold text-lg flex items-center gap-2">
-              <Flag className="w-4 h-4 text-rose-400" />
-              {tr('User Reports Queue (Items & Profiles)', 'Signalements Utilisateurs (Annonces & Profils)', 'بلاغات المستخدمين (الإعلانات والحسابات)')} ({reports.length + legacyReports.length})
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display font-bold text-lg flex items-center gap-2">
+                <Flag className="w-4 h-4 text-rose-400" />
+                {tr('User Reports Queue (Items & Profiles)', 'Signalements Utilisateurs (Annonces & Profils)', 'بلاغات المستخدمين (الإعلانات والحسابات)')} ({openReports.length + legacyReports.length})
+              </h2>
+              <div className="inline-flex rounded-full p-1 glass-pill text-[11px] font-bold">
+                {[
+                  {
+                    id: 'open',
+                    label: `${tr('Open', 'Ouverts', 'مفتوحة')} (${openReports.length + legacyReports.length})`,
+                  },
+                  {
+                    id: 'closed',
+                    label: `${tr('Closed', 'Fermés', 'مغلقة')} (${reports.filter((r) => !['open', 'reviewing'].includes(r.status)).length})`,
+                  },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setReportFilter(f.id)}
+                    className={`px-3 py-1 rounded-full transition-colors ${
+                      reportFilter === f.id
+                        ? 'bg-loop-gradient text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-            {reports.length === 0 && legacyReports.length === 0 ? (
-              <p className="text-xs text-slate-400 py-8 text-center">
-                {tr('No submitted reports.', 'Aucun signalement reçu.', 'لا توجد بلاغات مسجلة.')}
-              </p>
-            ) : (
+            {(() => {
+              const displayedReports =
+                reportFilter === 'closed'
+                  ? reports.filter((r) => !['open', 'reviewing'].includes(r.status))
+                  : openReports;
+
+              if (displayedReports.length === 0 && (reportFilter === 'closed' || legacyReports.length === 0)) {
+                return (
+                  <p className="text-xs text-slate-400 py-8 text-center">
+                    {reportFilter === 'closed'
+                      ? tr('No closed reports yet.', 'Aucun signalement fermé.', 'لا توجد بلاغات مغلقة بعد.')
+                      : tr('No open reports. All caught up!', 'Aucun signalement ouvert.', 'لا توجد بلاغات مفتوحة حالياً!')}
+                  </p>
+                );
+              }
+
+              return (
               <div className="space-y-3">
-                {reports.map((rep) => {
+                {displayedReports.map((rep) => {
                   const reporter = profiles.find((p) => p.id === rep.reporter_id);
                   const targetItem = rep.target_item_id ? items.find((i) => i.id === rep.target_item_id) : null;
                   const targetUser = rep.target_user_id ? profiles.find((p) => p.id === rep.target_user_id) : null;
@@ -1762,7 +1859,7 @@ export function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setActionUserTarget({ profile: targetUser, mode: 'edit_profile' });
+                                  setActionUserTarget({ profile: targetUser, mode: 'edit_profile', reportId: rep.id });
                                   setActionNote(`Profile report: ${rep.reason}`);
                                 }}
                                 className="rounded-lg bg-amber-500/20 text-amber-400 px-3 py-1.5 text-[11px] font-bold hover:bg-amber-500 hover:text-white"
@@ -1772,7 +1869,7 @@ export function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setActionUserTarget({ profile: targetUser, mode: 'suspend' });
+                                  setActionUserTarget({ profile: targetUser, mode: 'suspend', reportId: rep.id });
                                   setActionNote(rep.reason);
                                 }}
                                 className="rounded-lg bg-rose-500 px-3 py-1.5 text-[11px] font-bold text-white"
@@ -1787,7 +1884,8 @@ export function AdminDashboardPage() {
                   );
                 })}
               </div>
-            )}
+              );
+            })()}
           </SpotlightCard>
 
           {/* Escrow Disputes Resolution */}
@@ -2073,7 +2171,7 @@ export function AdminDashboardPage() {
               actionUserTarget.mode === 'suspend'
                 ? (e) => {
                     e.preventDefault();
-                    handleToggleSuspend(actionUserTarget.profile, true, actionNote);
+                    handleToggleSuspend(actionUserTarget.profile, true, actionNote, actionUserTarget.reportId || null);
                   }
                 : handleRequestProfileEdit
             }

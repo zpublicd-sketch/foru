@@ -135,6 +135,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                 notifications.slice(0, 8).map((n: any) => {
                   const formatted = formatNotificationDisplay(n, tr, { isAdmin });
                   const relTime = formatShortRelativeTime(n.created_at, lang, tr);
+                  const showAvatar = Boolean(formatted.isChat || formatted.isReview);
                   return (
                     <button
                       key={n.id}
@@ -144,7 +145,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         !n.is_read ? 'bg-[#E84393]/[0.05]' : ''
                       }`}
                     >
-                      {formatted.isChat && (
+                      {showAvatar && (
                         <div className="relative shrink-0 mt-0.5">
                           <UserAvatar
                             src={formatted.senderAvatarUrl}
@@ -161,7 +162,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <span className={`text-slate-900 dark:text-white flex items-center gap-1.5 min-w-0 ${!n.is_read ? 'font-bold' : 'font-semibold'}`}>
-                            {!n.is_read && !formatted.isChat && (
+                            {!n.is_read && !showAvatar && (
                               <span className="w-1.5 h-1.5 rounded-full bg-[#E84393] shrink-0" />
                             )}
                             {String(n.type || '').startsWith('group_rental') && (
@@ -173,6 +174,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                             <span className="text-[10px] font-mono text-slate-400 shrink-0">{relTime}</span>
                           )}
                         </div>
+                        {formatted.badgeLabel && (
+                          <span className="inline-block mt-1 rounded-full bg-amber-500/15 text-amber-500 dark:text-amber-300 px-2 py-0.5 text-[9px] font-bold">
+                            {formatted.badgeLabel}
+                          </span>
+                        )}
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
                           {formatted.body}
                         </p>

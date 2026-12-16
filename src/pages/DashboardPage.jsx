@@ -15,6 +15,7 @@ import {
   PlusCircle,
   Star,
   Trash2,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -38,6 +39,8 @@ import {
 } from '../components/ui/SubscriptionStatusStrip';
 import { WalletPage } from './WalletPage';
 import { COMMISSION_RATE, getItemStatusMeta, requiresModerationReview } from '../utils/loopaLogic';
+import { UserAvatar } from '../components/ui/UserAvatar';
+import { formatNotificationDisplay } from '../utils/notificationHelpers';
 
 const MODES = [
   { id: 'renter', label: 'Renter Mode' },
@@ -75,7 +78,14 @@ export function DashboardPage() {
   const { items, error: itemsError, refetch: refetchItems } = useRealtimeItems({
     enableToastOnInsert: true,
   });
-  const { notifications, unreadCount, markAllRead, markOneRead } = useNotifications(user?.id, 'dashboard');
+  const {
+    notifications,
+    unreadCount,
+    markAllRead,
+    markOneRead,
+    dismissNotification,
+    clearAllNotifications,
+  } = useNotifications(user?.id, 'dashboard');
   const [notifFilter, setNotifFilter] = useState('all'); // 'all' | 'unread'
   const [modalInviteToken, setModalInviteToken] = useState(null);
   const [modalGroupId, setModalGroupId] = useState(null);
@@ -742,6 +752,16 @@ export function DashboardPage() {
                     {t('markAllRead')}
                   </button>
                 )}
+                {notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearAllNotifications}
+                    className="inline-flex items-center gap-1.5 rounded-full glass-pill px-3.5 py-1.5 text-xs font-bold text-slate-500 dark:text-slate-300 hover:text-rose-500 hover:border-rose-500/40 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {tr('Clear All', 'Tout effacer', 'مسح الكل')}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -756,12 +776,86 @@ export function DashboardPage() {
               <div className="space-y-3">
                 {displayedNotifications.map((n) => {
                   const payload = n.payload || {};
-                  const isGroupNotif = String(n.type || '').startsWith('group_rental') && (payload.invite_token || payload.group_rental_id);
+                  const formatted = formatNotificationDisplay(n, tr);
+                  const showAvatar = Boolean(formatted.isChat || formatted.isReview);
+                  const isGroupNotif =
+                    String(n.type || '').startsWith('group_rental') &&
+                    (payload.invite_token || payload.group_rental_id);
+                  const cardToneClass = n.is_read
+                    ? 'border-slate-200/70 dark:border-white/5 bg-slate-50/60 dark:bg-white/[0.02] opacity-85 hover:opacity-100'
+                    : 'border-[#E84393]/35 bg-[#E84393]/[0.06] hover:bg-[#E84393]/10';
+
+                  const cardInner = (
+                    <div className="flex items-start gap-3">
+                      {showAvatar && (
+                        <div className="relative shrink-0 mt-0.5">
+                          <UserAvatar
+                            src={formatted.senderAvatarUrl}
+                            name={formatted.senderName}
+                            sizeClass="w-9 h-9"
+                            textClass="font-bold text-xs"
+                            imgClassName="border border-slate-200 dark:border-white/15"
+                          />
+                          {!n.is_read && (
+                            <span className="absolute -top-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-[#E84393] ring-2 ring-white dark:ring-[#12151F]" />
+                          )}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            {!n.is_read && !showAvatar && (
+                              <span className="w-2 h-2 rounded-full bg-[#E84393] shrink-0" />
+                            )}
+                            <p className="font-bold text-sm text-slate-900 dark:text-white">
+                              {formatted.title}
+                            </p>
+                            {formatted.badgeLabel && (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  formatted.isReview
+                                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                    : 'bg-[#E84393]/15 text-[#E84393]'
+                                }`}
+                              >
+                                {formatted.isReview && <Star className="w-2.5 h-2.5 fill-current" />}
+                                {formatted.badgeLabel}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[11px] font-mono text-slate-400">
+                              {n.created_at ? new Date(n.created_at).toLocaleString() : ''}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                dismissNotification(n.id);
+                              }}
+                              aria-label={tr('Dismiss notification', 'Supprimer', 'إزالة الإشعار')}
+                              className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        {formatted.body && (
+                          <p className="text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+                            {formatted.body}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+
                   if (isGroupNotif) {
                     return (
-                      <button
+                      <div
                         key={n.id}
-                        type="button"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => {
                           if (!n.is_read) markOneRead(n.id);
                           if (n.type === 'group_rental_invite' && payload.invite_token) {
@@ -772,48 +866,29 @@ export function DashboardPage() {
                             setModalInviteToken(null);
                           }
                         }}
-                        className={`w-full text-start block rounded-2xl p-4 border text-xs transition-colors ${
-                          n.is_read
-                            ? 'border-slate-200/70 dark:border-white/5 bg-slate-50/60 dark:bg-white/[0.02] opacity-80 hover:opacity-100'
-                            : 'border-[#E84393]/35 bg-[#E84393]/[0.06] hover:bg-[#E84393]/10'
-                        }`}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            e.currentTarget.click();
+                          }
+                        }}
+                        className={`w-full text-start block rounded-2xl p-4 border text-xs transition-colors cursor-pointer ${cardToneClass}`}
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            {!n.is_read && <span className="w-2 h-2 rounded-full bg-[#E84393] shrink-0" />}
-                            <p className="font-bold text-sm text-slate-900 dark:text-white">{n.title}</p>
-                          </div>
-                          <span className="text-[11px] font-mono text-slate-400 shrink-0">
-                            {n.created_at ? new Date(n.created_at).toLocaleString() : ''}
-                          </span>
-                        </div>
-                        <p className="text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">{n.message || n.body}</p>
-                      </button>
+                        {cardInner}
+                      </div>
                     );
                   }
+
                   return (
                     <Link
                       key={n.id}
-                      to={n.action_url || n.link || '/dashboard?tab=active-loops'}
+                      to={formatted.targetUrl || '/dashboard?tab=active-loops'}
                       onClick={() => {
                         if (!n.is_read) markOneRead(n.id);
                       }}
-                      className={`block rounded-2xl p-4 border text-xs transition-colors ${
-                        n.is_read
-                          ? 'border-slate-200/70 dark:border-white/5 bg-slate-50/60 dark:bg-white/[0.02] opacity-80 hover:opacity-100'
-                          : 'border-[#E84393]/35 bg-[#E84393]/[0.06] hover:bg-[#E84393]/10'
-                      }`}
+                      className={`block rounded-2xl p-4 border text-xs transition-colors ${cardToneClass}`}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          {!n.is_read && <span className="w-2 h-2 rounded-full bg-[#E84393] shrink-0" />}
-                          <p className="font-bold text-sm text-slate-900 dark:text-white">{n.title}</p>
-                        </div>
-                        <span className="text-[11px] font-mono text-slate-400 shrink-0">
-                          {n.created_at ? new Date(n.created_at).toLocaleString() : ''}
-                        </span>
-                      </div>
-                      <p className="text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">{n.message || n.body}</p>
+                      {cardInner}
                     </Link>
                   );
                 })}

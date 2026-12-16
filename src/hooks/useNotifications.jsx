@@ -63,12 +63,13 @@ export function useNotifications(userId, scope = 'default') {
           );
           if (scope === 'navbar') {
             const formatted = formatNotificationDisplay(row, tr, { isAdmin });
+            const hasAvatar = Boolean(formatted.isChat || (formatted.isReview && formatted.senderName));
             addToast({
               title: formatted.title,
               description: formatted.body,
               type: 'realtime',
-              avatarUrl: formatted.isChat ? formatted.senderAvatarUrl : '',
-              avatarName: formatted.isChat ? formatted.senderName : '',
+              avatarUrl: hasAvatar ? formatted.senderAvatarUrl : '',
+              avatarName: hasAvatar ? formatted.senderName : '',
               onClick: () => {
                 window.dispatchEvent(new CustomEvent('loopa:navigate', { detail: formatted.targetUrl }));
                 if (isAdmin && formatted.isChat) {
@@ -100,6 +101,10 @@ export function useNotifications(userId, scope = 'default') {
     const onLocalSync = (e) => {
       if (e.detail?.all) {
         setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      } else if (e.detail?.clearedAll) {
+        setNotifications([]);
+      } else if (e.detail?.deletedId) {
+        setNotifications((prev) => prev.filter((n) => n.id !== e.detail.deletedId));
       } else if (e.detail?.id) {
         setNotifications((prev) =>
           prev.map((n) => (n.id === e.detail.id ? { ...n, is_read: true } : n))
@@ -147,13 +152,48 @@ export function useNotifications(userId, scope = 'default') {
     [userId]
   );
 
+  const dismissNotification = useCallback(
+    async (notifId) => {
+      if (!supabase || !userId || !notifId) return;
+      setNotifications((prev) => prev.filter((n) => n.id !== notifId));
+      window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: { deletedId: notifId } }));
+      await supabase.from('notifications').delete().eq('id', notifId).eq('user_id', userId);
+    },
+    [userId]
+  );
+
+  const clearAllNotifications = useCallback(async () => {
+    if (!supabase || !userId) return;
+    setNotifications([]);
+    window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: { clearedAll: true } }));
+    await supabase.from('notifications').delete().eq('user_id', userId);
+  }, [userId]);
+
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.is_read).length,
     [notifications]
   );
 
   return useMemo(
-    () => ({ notifications, unreadCount, loading, markAllRead, markOneRead, refetch: fetchNotifications }),
-    [notifications, unreadCount, loading, markAllRead, markOneRead, fetchNotifications]
+    () => ({
+      notifications,
+      unreadCount,
+      loading,
+      markAllRead,
+      markOneRead,
+      dismissNotification,
+      clearAllNotifications,
+      refetch: fetchNotifications,
+    }),
+    [
+      notifications,
+      unreadCount,
+      loading,
+      markAllRead,
+      markOneRead,
+      dismissNotification,
+      clearAllNotifications,
+      fetchNotifications,
+    ]
   );
 }

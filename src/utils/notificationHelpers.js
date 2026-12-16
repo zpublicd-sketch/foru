@@ -75,8 +75,107 @@ export function formatNotificationDisplay(n, tr, { isAdmin = false } = {}) {
     };
   }
 
+  if (n?.type === 'review') {
+    const linkStr = String(n?.link || '');
+    const actionStr = String(n?.action_url || '');
+    const reviewTarget =
+      payload.review_target ||
+      (linkStr.startsWith('/items/') || actionStr.startsWith('/items/') ? 'item' : 'profile');
+    const ratingMatch = String(n?.title || '').match(/(\d)\s*★/);
+    const rating = Number(payload.rating || ratingMatch?.[1] || 5);
+    const reviewerName = String(payload.reviewer_name || '').trim();
+    const reviewerAvatarUrl = String(payload.reviewer_avatar_url || '').trim();
+    const itemTitle = String(payload.item_title || '').trim();
+    const comment = String(payload.comment || rawBody || '').trim();
+
+    const badgeLabel =
+      reviewTarget === 'profile'
+        ? tr('Profile Review', 'Avis Profil', 'تقييم الملف الشخصي')
+        : tr('Listing Review', 'Avis Annonce', 'تقييم الإعلان');
+
+    let title = '';
+    if (reviewTarget === 'profile') {
+      title = reviewerName
+        ? tr(
+            `${reviewerName} left a ${rating}★ review on your profile`,
+            `${reviewerName} a laissé un avis ${rating}★ sur votre profil`,
+            `أضاف ${reviewerName} تقييماً ${rating}★ على ملفك الشخصي`
+          )
+        : tr(
+            `New ${rating}★ review on your profile`,
+            `Nouvel avis ${rating}★ sur votre profil`,
+            `تقييم جديد ${rating}★ على ملفك الشخصي`
+          );
+    } else {
+      const shortItem = itemTitle ? itemTitle.slice(0, 45) : tr('your listing', 'votre annonce', 'إعلانك');
+      title = reviewerName
+        ? tr(
+            `${reviewerName} left a ${rating}★ review on "${shortItem}"`,
+            `${reviewerName} a laissé un avis ${rating}★ sur « ${shortItem} »`,
+            `أضاف ${reviewerName} تقييماً ${rating}★ على "${shortItem}"`
+          )
+        : tr(
+            `New ${rating}★ review on "${shortItem}"`,
+            `Nouvel avis ${rating}★ sur « ${shortItem} »`,
+            `تقييم جديد ${rating}★ على "${shortItem}"`
+          );
+    }
+
+    const body = comment
+      ? comment.startsWith('"')
+        ? comment
+        : `"${comment}"`
+      : reviewTarget === 'profile'
+        ? tr(
+            'New rating added to your LOOPA owner profile.',
+            'Nouvelle note ajoutée à votre profil propriétaire LOOPA.',
+            'تمت إضافة تقييم جديد إلى ملفك الشخصي في LOOPA.'
+          )
+        : tr(
+            `Rated your listing "${itemTitle || tr('item', 'article', 'المنتج')}".`,
+            `A évalué votre annonce « ${itemTitle || 'article'} ».`,
+            `قام بتقييم إعلانك "${itemTitle || 'المنتج'}".`
+          );
+
+    // Prefer specific /owners/... or /items/... link when action_url was defaulted to /dashboard
+    const specificTarget =
+      actionStr && actionStr !== '/dashboard'
+        ? actionStr
+        : linkStr || (isAdmin ? '/admin' : '/dashboard?tab=notifications');
+
+    return {
+      isChat: false,
+      isReview: true,
+      reviewTarget,
+      rating,
+      badgeLabel,
+      title,
+      body,
+      senderId: String(payload.reviewer_id || ''),
+      senderName: reviewerName || tr('LOOPA Member', 'Membre LOOPA', 'عضو LOOPA'),
+      senderAvatarUrl: reviewerAvatarUrl,
+      conversationId: '',
+      isSenderAdmin: false,
+      targetUrl: specificTarget,
+    };
+  }
+
+  const badgeByType = {
+    kyc: tr('Verification', 'Vérification', 'التوثيق'),
+    booking: tr('Booking', 'Réservation', 'الحجز'),
+    dispute: tr('Dispute', 'Litige', 'نزاع'),
+    moderation: tr('Moderation', 'Modération', 'الإشراف'),
+    edit_request: tr('Edit Request', 'Modification', 'طلب تعديل'),
+    points: tr('Rewards', 'Récompenses', 'المكافآت'),
+    account_suspended: tr('Account Notice', 'Avis Compte', 'تنبيه الحساب'),
+    appeal_approved: tr('Appeal Approved', 'Recours Approuvé', 'قبول الاعتراض'),
+    appeal_rejected: tr('Appeal Rejected', 'Recours Refusé', 'رفض الاعتراض'),
+  };
+
   return {
     isChat: false,
+    isReview: false,
+    badgeLabel: badgeByType[n?.type] || '',
     title: n?.title || '',
     body: rawBody,
     senderId: '',
