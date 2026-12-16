@@ -18,15 +18,24 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useNotifications } from '../../hooks/useNotifications';
+import { useUserChatInbox } from '../../hooks/useUserChatInbox';
 
 function useHubLinks(scope = 'sidebar') {
   const { user, profile } = useAuth();
   const { t, tr } = useLanguage();
   const { unreadCount } = useNotifications(user?.id, scope);
+  const { totalUnread: unreadMessagesCount } = useUserChatInbox(user?.id, scope);
   const showBusiness = profile?.role === 'business' || profile?.account_mode === 'business';
   return [
     { key: 'active-loops', to: '/dashboard?tab=active-loops', label: t('activeLoops'), icon: Activity },
-    { key: 'messages', to: '/dashboard?tab=messages', label: tr('Messages', 'Messages', 'المحادثات'), icon: MessageSquare },
+    {
+      key: 'messages',
+      to: '/dashboard?tab=messages',
+      label: tr('Messages', 'Messages', 'المحادثات'),
+      icon: MessageSquare,
+      badge: unreadMessagesCount,
+      alertDot: unreadMessagesCount > 0,
+    },
     { key: 'notifications', to: '/dashboard?tab=notifications', label: t('notifications'), icon: Bell, badge: unreadCount },
     { key: 'listings', to: '/dashboard?tab=listings', label: t('myListings'), icon: Layers },
     { key: 'saved', to: '/dashboard?tab=saved', label: tr('Saved Items', 'Favoris', 'المحفوظات'), icon: Bookmark },
@@ -100,9 +109,23 @@ export function HubSidebar() {
               )}
               <Icon className={`relative z-10 w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#E84393]'}`} />
               {!collapsed && <span className="relative z-10 flex-1 truncate">{nav.label}</span>}
+              {!collapsed && nav.alertDot && (
+                <span className="relative z-10 flex h-2 w-2 shrink-0">
+                  <span
+                    className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                      active ? 'bg-white' : 'bg-[#E84393]'
+                    }`}
+                  />
+                  <span
+                    className={`relative inline-flex rounded-full h-2 w-2 ${
+                      active ? 'bg-white' : 'bg-[#E84393]'
+                    }`}
+                  />
+                </span>
+              )}
               {!collapsed && nav.badge > 0 && (
                 <span
-                  className={`relative z-10 ms-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-mono font-bold ${
+                  className={`relative z-10 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-mono font-bold ${
                     active ? 'bg-white/25 text-white' : 'bg-[#E84393]/20 text-[#E84393]'
                   }`}
                 >
@@ -110,7 +133,11 @@ export function HubSidebar() {
                 </span>
               )}
               {collapsed && nav.badge > 0 && (
-                <span className="relative z-10 w-2 h-2 rounded-full bg-[#E84393] shrink-0" />
+                <span
+                  className={`relative z-10 w-2 h-2 rounded-full shrink-0 ${
+                    active ? 'bg-white' : 'bg-[#E84393]'
+                  }`}
+                />
               )}
             </Link>
           );
@@ -142,6 +169,20 @@ export function HubMobileTabs() {
           >
             <Icon className="w-3.5 h-3.5" />
             <span>{nav.label}</span>
+            {nav.alertDot && (
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span
+                  className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                    active ? 'bg-white' : 'bg-[#E84393]'
+                  }`}
+                />
+                <span
+                  className={`relative inline-flex rounded-full h-2 w-2 ${
+                    active ? 'bg-white' : 'bg-[#E84393]'
+                  }`}
+                />
+              </span>
+            )}
             {nav.badge > 0 && (
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
