@@ -91,14 +91,24 @@ export function DirectChatBox({
     if (blocked || data?.blocked) {
       const reasonMsg =
         lang === 'ar'
-          ? data?.reason_ar || data?.reason_en || 'تم حظر الرسالة لحماية أمان المنصة.'
-          : data?.reason_en || 'Your message was blocked by LOOPA Trust & Safety.';
+          ? data?.reason_ar || data?.reason_en || 'تمت إزالة الرسالة لحماية أمان المنصة.'
+          : data?.reason_en || 'Message removed by LOOPA Trust & Safety.';
+
+      const strikes = Number(data?.strikes || 0);
+      const maxStrikes = Number(data?.max_strikes || 3);
 
       setBlockedAlert({
         reason: reasonMsg,
         violationType: data?.violation_type || 'off_platform_bypass',
         accountStatus: data?.account_status || '',
+        strikes,
+        maxStrikes,
+        maskedRemoved: Boolean(data?.masked_removed),
       });
+
+      if (data?.masked_removed) {
+        setText('');
+      }
 
       if (data?.account_status && ['suspended', 'banned'].includes(data.account_status)) {
         await refreshProfile?.();
@@ -230,6 +240,21 @@ export function DirectChatBox({
             const showReadReceipt =
               isMine && !effectiveAdminPrivacy && !m.is_admin_message && m.message_type !== 'otp_event';
 
+            const isMaskedSafety =
+              m.moderation_flag === 'masked_removed' ||
+              String(m.content || '').startsWith('🛡️ Message removed by LOOPA AI Safety');
+
+            if (isMaskedSafety) {
+              return (
+                <div key={m.id} className="flex justify-center">
+                  <div className="max-w-[92%] rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-[11px] text-amber-700 dark:text-amber-200 flex items-center gap-2">
+                    <ShieldAlert className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span className="break-words">{m.content}</span>
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div key={m.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
                 <div
@@ -291,7 +316,13 @@ export function DirectChatBox({
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
               <p className="font-bold text-rose-300">
-                {tr('Message Blocked by LOOPA Safety Shield', 'Message bloqué par LOOPA Sécurité', 'تم حظر الرسالة بواسطة درع الأمان')}
+                {blockedAlert.strikes > 0 && !['suspended', 'banned'].includes(blockedAlert.accountStatus)
+                  ? tr(
+                      `Message Removed — Warning ${Math.min(blockedAlert.strikes, blockedAlert.maxStrikes || 3)}/${blockedAlert.maxStrikes || 3} (Repeat violations suspend your account)`,
+                      `Message supprimé — Avertissement ${Math.min(blockedAlert.strikes, blockedAlert.maxStrikes || 3)}/${blockedAlert.maxStrikes || 3} (Répétition = suspension)`,
+                      `تمت إزالة الرسالة — تحذير ${Math.min(blockedAlert.strikes, blockedAlert.maxStrikes || 3)}/${blockedAlert.maxStrikes || 3} (تكرار المخالفة يؤدي لتعليق الحساب)`
+                    )
+                  : tr('Message Removed by LOOPA Safety Shield', 'Message supprimé par LOOPA Sécurité', 'تمت إزالة الرسالة بواسطة درع الأمان')}
               </p>
               <p className="text-[11px] leading-relaxed text-rose-200/90">{blockedAlert.reason}</p>
             </div>

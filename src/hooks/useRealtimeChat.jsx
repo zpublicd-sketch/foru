@@ -183,6 +183,12 @@ export function useRealtimeChat({
       }
 
       if (data?.blocked) {
+        if (data?.masked_message) {
+          const [enrichedMask] = await enrichMessages([data.masked_message]);
+          setMessages((prev) =>
+            prev.some((m) => m.id === enrichedMask.id) ? prev : [...prev, enrichedMask]
+          );
+        }
         return {
           error: null,
           data,

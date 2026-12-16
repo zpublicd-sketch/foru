@@ -209,7 +209,7 @@ export function AdminDashboardPage() {
 
   const loadAll = useCallback(async () => {
     if (!supabase) return;
-    const [pRes, iRes, bRes, dRes, repRes, legRes, audRes, appRes] = await Promise.all([
+    const [pRes, iRes, bRes, dRes, repRes, legRes, audRes, appRes, incRes] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
       supabase.from('items').select('*').order('created_at', { ascending: false }),
       supabase.from('bookings').select(BOOKING_SAFE_COLUMNS).order('created_at', { ascending: false }),
@@ -223,6 +223,7 @@ export function AdminDashboardPage() {
         .order('created_at', { ascending: false }),
       supabase.from('admin_audit_logs').select('*').order('created_at', { ascending: false }).limit(60),
       supabase.from('suspension_appeals').select('id').eq('status', 'pending'),
+      supabase.from('moderation_incidents').select('id').eq('reviewed_by_admin', false),
     ]);
     setProfiles(pRes.data || []);
     setItems(iRes.data || []);
@@ -231,7 +232,9 @@ export function AdminDashboardPage() {
     setReports(repRes.data || []);
     setLegacyReports(legRes.data || []);
     setAuditLogs(audRes.data || []);
-    setPendingAppealsCount(Array.isArray(appRes?.data) ? appRes.data.length : 0);
+    const pendingAppeals = Array.isArray(appRes?.data) ? appRes.data.length : 0;
+    const unreviewedIncidents = Array.isArray(incRes?.data) ? incRes.data.length : 0;
+    setPendingAppealsCount(pendingAppeals + unreviewedIncidents);
     await loadAdminChatInbox();
   }, [loadAdminChatInbox]);
 
@@ -250,6 +253,7 @@ export function AdminDashboardPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_audit_logs' }, loadAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, loadAll)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'suspension_appeals' }, loadAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'moderation_incidents' }, loadAll)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversations' }, () => {
         loadAdminChatInbox();
       })

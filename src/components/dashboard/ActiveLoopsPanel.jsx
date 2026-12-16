@@ -57,8 +57,8 @@ function formatCountdown(endDateStr, status, nowMs) {
 
 export function ActiveLoopsPanel({ bookings, refetch }) {
   const [searchParams] = useSearchParams();
-  const { user, refreshProfile } = useAuth();
-  const { tr } = useLanguage();
+  const { refreshProfile, user } = useAuth();
+  const { lang, tr } = useLanguage();
   const { addToast } = useToast();
 
   const milestones = [
@@ -92,6 +92,7 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [pickupInstruction, setPickupInstruction] = useState('');
   const [loadingPickupNote, setLoadingPickupNote] = useState(false);
+  const [confirmEarlyReturn, setConfirmEarlyReturn] = useState(false);
 
   useEffect(() => {
     if (deepLinkBookingId) setSelectedId(deepLinkBookingId);
@@ -125,20 +126,24 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
 
   useEffect(() => {
     setReviewSubmitted(false);
+    setConfirmEarlyReturn(false);
     setBookingOtps({ handover_otp: null, return_otp: null });
     setActiveGroupId(null);
-    if (!supabase || !activeBooking?.id || !activeBooking?.is_group_rental) return;
-    supabase
-      .from('group_rentals')
-      .select('id')
-      .eq('booking_id', activeBooking.id)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data?.id) setActiveGroupId(data.id);
-      });
+
     if (!activeBooking?.id || !supabase) {
       setConditionLogs([]);
       return undefined;
+    }
+
+    if (activeBooking.is_group_rental) {
+      supabase
+        .from('group_rentals')
+        .select('id')
+        .eq('booking_id', activeBooking.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data?.id) setActiveGroupId(data.id);
+        });
     }
 
     if (user?.id === activeBooking.renter_id) {
@@ -154,12 +159,18 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
         });
     }
 
+    let isMounted = true;
     const loadLogs = async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('condition_logs')
         .select('*')
         .eq('booking_id', activeBooking.id)
         .order('created_at', { ascending: false });
+      if (!isMounted) return;
+      if (error) {
+        console.error('[ActiveLoops] Failed to fetch condition logs:', error);
+        return;
+      }
       setConditionLogs(data || []);
     };
     loadLogs();
@@ -171,15 +182,19 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'condition_logs', filter: `booking_id=eq.${activeBooking.id}` },
         (payload) => {
-          setConditionLogs((prev) => [payload.new, ...prev]);
+          if (!payload?.new) return;
+          setConditionLogs((prev) =>
+            prev.some((row) => row.id === payload.new.id) ? prev : [payload.new, ...prev]
+          );
         }
       )
       .subscribe();
 
     return () => {
+      isMounted = false;
       supabase.removeChannel(channel);
     };
-  }, [activeBooking?.id]);
+  }, [activeBooking?.id, activeBooking?.status, activeBooking?.is_group_rental, activeBooking?.renter_id, user?.id]);
 
   const beforePhoto = conditionLogs.find((c) => c.stage === 'before')?.photo_url || '';
 
@@ -222,23 +237,77 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
   const afterPhoto = conditionLogs.find((c) => c.stage === 'after')?.photo_url || '';
 
   const handleUploadCondition = async (stage, e) => {
-    const file = e.target.files?.[0];
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file || !activeBooking || !user || !supabase) return;
     setUploadingStage(stage);
     try {
       const photoUrl = await uploadToBucket('condition-logs', file, activeBooking.id);
-      await supabase.from('condition_logs').insert({
-        booking_id: activeBooking.id,
-        stage,
-        uploaded_by: user.id,
-        photo_url: photoUrl,
-        notes: `${stage === 'before' ? 'Before handover' : 'After return'} timestamped inspection photo.`,
-      });
+      const { data: insertedRow, error: insertError } = await supabase
+        .from('condition_logs')
+        .insert({
+          booking_id: activeBooking.id,
+          stage,
+          uploaded_by: user.id,
+          photo_url: photoUrl,
+          notes: `${stage === 'before' ? 'Before handover' : 'After return'} timestamped inspection photo.`,
+        })
+        .select('*')
+        .single();
+      if (insertError) throw insertError;
+      if (insertedRow) {
+        setConditionLogs((prev) => [
+          insertedRow,
+          ...prev.filter((row) => row.id !== insertedRow.id),
+        ]);
+      }
       addToast({ title: `${stage === 'before' ? 'Before' : 'After'} condition photo logged`, type: 'success' });
     } catch (err) {
       addToast({ title: 'Photo upload failed', description: err.message, type: 'error' });
     } finally {
       setUploadingStage('');
+      inputEl.value = '';
+    }
+  };
+
+  const handleEarlyReturnAction = async (roleMode) => {
+    if (!activeBooking || !supabase || busyAction) return;
+    setBusyAction(true);
+    try {
+      const rpcName =
+        roleMode === 'owner' ? 'confirm_early_return_no_refund' : 'request_early_return_no_refund';
+      const { data, error } = await supabase.rpc(rpcName, {
+        p_booking_id: activeBooking.id,
+      });
+      if (error || !data?.ok) {
+        addToast({
+          title: tr('Early Return Action Failed', 'Échec du retour anticipé', 'تعذر تنفيذ الإرجاع المبكر'),
+          description: error?.message || data?.error || 'Could not complete early return request.',
+          type: 'error',
+        });
+        return;
+      }
+
+      setConfirmEarlyReturn(false);
+      await refetch();
+      await refreshProfile();
+      addToast({
+        title:
+          roleMode === 'owner'
+            ? tr(
+                'Early Return Confirmed — Full Rental Payout Released!',
+                'Retour anticipé confirmé — Paiement complet libéré !',
+                'تم تأكيد الإرجاع المبكر وتحويل مبلغ الكراء كاملاً!'
+              )
+            : tr(
+                'Early Return Request Sent (No Rental Refund)',
+                'Demande de retour anticipé envoyée (sans remboursement du loyer)',
+                'تم إرسال طلب الإرجاع المبكر (بدون استرجاع مبلغ الكراء)'
+              ),
+        type: 'success',
+      });
+    } finally {
+      setBusyAction(false);
     }
   };
 
@@ -278,9 +347,40 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
     if (!activeBooking || !user || !chatText.trim() || busyAction) return;
     setBusyAction(true);
     const receiverId = user.id === activeBooking.renter_id ? activeBooking.owner_id : activeBooking.renter_id;
-    await sendMessage({ senderId: user.id, receiverId, content: chatText });
-    setChatText('');
+    const { error, data, blocked } = await sendMessage({ senderId: user.id, receiverId, content: chatText });
     setBusyAction(false);
+    if (error) {
+      addToast({ title: tr('Message failed', 'Échec d’envoi', 'فشل الإرسال'), description: error.message, type: 'error' });
+      return;
+    }
+    if (blocked || data?.blocked) {
+      const reasonMsg =
+        lang === 'ar'
+          ? data?.reason_ar || data?.reason_en || 'تمت إزالة الرسالة لحماية أمان المنصة.'
+          : data?.reason_en || 'Message removed by LOOPA AI Safety.';
+      const strikes = Number(data?.strikes || 0);
+      const maxStrikes = Number(data?.max_strikes || 3);
+      addToast({
+        title:
+          strikes > 0 && !['suspended', 'banned'].includes(data?.account_status)
+            ? tr(
+                `Warning ${Math.min(strikes, maxStrikes)}/${maxStrikes} — Message Removed`,
+                `Avertissement ${Math.min(strikes, maxStrikes)}/${maxStrikes} — Message supprimé`,
+                `تحذير ${Math.min(strikes, maxStrikes)}/${maxStrikes} — تمت إزالة الرسالة`
+              )
+            : tr('Message Removed by Safety Shield', 'Message supprimé', 'تمت إزالة الرسالة'),
+        description: reasonMsg,
+        type: 'error',
+      });
+      if (data?.masked_removed) {
+        setChatText('');
+      }
+      if (data?.account_status && ['suspended', 'banned'].includes(data.account_status)) {
+        await refreshProfile?.();
+      }
+      return;
+    }
+    setChatText('');
   };
 
   const handleUploadChatImage = async (e) => {
@@ -619,26 +719,67 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
               <SpotlightCard innerClassName="p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <h3 className="font-display font-bold text-lg flex items-center gap-2">
-                    <KeyRound className="w-5 h-5 text-[#E84393]" /> 4-Digit OTP Handover & Return
+                    <KeyRound className="w-5 h-5 text-[#E84393]" />{' '}
+                    {tr('4-Digit OTP Handover & Return', 'Remise & Retour par OTP à 4 chiffres', 'التسليم والإرجاع برمز OTP')}
                   </h3>
-                  <div className="text-xs font-mono text-slate-400">
-                    {user?.id === activeBooking.renter_id && (bookingOtps.handover_otp || bookingOtps.return_otp) && (
-                      <span>
-                        {bookingOtps.handover_otp && (
-                          <>
-                            Your Handover OTP: <strong className="text-white">{bookingOtps.handover_otp}</strong>
-                          </>
-                        )}
-                        {bookingOtps.handover_otp && bookingOtps.return_otp ? ' • ' : ''}
-                        {bookingOtps.return_otp && (
-                          <>
-                            Return OTP: <strong className="text-emerald-400">{bookingOtps.return_otp}</strong>
-                          </>
+                </div>
+
+                {/* Clear Role-Specific OTP Guidance & Visible Code for Renter */}
+                {activeBooking.status !== 'completed' && user?.id === activeBooking.renter_id && (
+                  <div className="rounded-xl border border-[#E84393]/30 bg-[#E84393]/10 px-4 py-3 text-xs space-y-1">
+                    {bookingOtps.handover_otp && ['pending', 'confirmed', 'approved'].includes(activeBooking.status) ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-slate-700 dark:text-slate-200">
+                          {tr(
+                            'Your 4-digit Handover OTP (share with the owner at pickup):',
+                            'Votre code OTP de remise (à donner au propriétaire au retrait) :',
+                            'رمز التسليم OTP الخاص بك (قدمه للمالك عند الاستلام):'
+                          )}
+                        </span>
+                        <span className="font-mono text-base font-extrabold tracking-[0.25em] rounded-lg bg-[#090B10] text-white px-3 py-1 border border-white/15">
+                          {bookingOtps.handover_otp}
+                        </span>
+                      </div>
+                    ) : bookingOtps.return_otp && ['active', 'handover_verified', 'return_verified'].includes(activeBooking.status) ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-slate-700 dark:text-slate-200">
+                          {tr(
+                            'Your 4-digit Return OTP (share with the owner when returning):',
+                            'Votre code OTP de retour (à donner au propriétaire au retour) :',
+                            'رمز الإرجاع OTP الخاص بك (قدمه للمالك عند الإرجاع):'
+                          )}
+                        </span>
+                        <span className="font-mono text-base font-extrabold tracking-[0.25em] rounded-lg bg-[#090B10] text-emerald-400 px-3 py-1 border border-emerald-500/30">
+                          {bookingOtps.return_otp}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-slate-500 dark:text-slate-300">
+                        {tr(
+                          'OTP code activates once the owner approves or updates this booking.',
+                          'Le code OTP s’affiche dès que le propriétaire confirme cette réservation.',
+                          'سيظهر رمز OTP بمجرد موافقة المالك على الحجز.'
                         )}
                       </span>
                     )}
                   </div>
-                </div>
+                )}
+
+                {activeBooking.status !== 'completed' && user?.id === activeBooking.owner_id && activeBooking.status !== 'pending' && (
+                  <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-700 dark:text-amber-200">
+                    {['confirmed', 'approved'].includes(activeBooking.status)
+                      ? tr(
+                          'Where to find the OTP: Ask the renter for their 4-digit Handover OTP (shown in the renter’s Active Loops dashboard) and enter it below to start the rental.',
+                          'Où trouver le code OTP ? Demandez au locataire son code OTP de remise à 4 chiffres (visible sur son tableau de bord) et saisissez-le ci-dessous.',
+                          'أين تجد رمز OTP؟ اطلب من المكتري رمز التسليم المكون من 4 أرقام (الظاهر في لوحة تحكمه) وأدخله أدناه لبدء الكراء.'
+                        )
+                      : tr(
+                          'Where to find the Return OTP: Ask the renter for their 4-digit Return OTP when they bring the item back — or use Confirm Early Return below if returned before deadline.',
+                          'Où trouver le code de retour ? Demandez le code OTP de retour au locataire — ou cliquez sur Retour anticipé ci-dessous.',
+                          'أين تجد رمز الإرجاع؟ اطلب رمز الإرجاع OTP من المكتري عند استعادة الغرض — أو استخدم خيار تأكيد الإرجاع المبكر أدناه.'
+                        )}
+                  </div>
+                )}
 
                 {activeBooking.status !== 'completed' ? (
                   activeBooking.status === 'pending' ? (
@@ -675,33 +816,117 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
                       )}
                     </div>
                   ) : (
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <input
-                        type="text"
-                        maxLength={4}
-                        value={otpInput}
-                        onChange={(e) => setOtpInput(e.target.value)}
-                        placeholder="Enter 4-digit OTP"
-                        className="flex-1 rounded-xl bg-slate-100 dark:bg-[#090B10] border border-slate-200 dark:border-white/10 px-4 py-2.5 text-center font-mono text-lg tracking-[0.4em]"
-                      />
-                      {['confirmed', 'approved'].includes(activeBooking.status) ? (
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() => handleVerifyOtp('handover')}
-                          className="rounded-xl bg-loop-gradient px-6 py-2.5 text-xs font-bold text-white shadow-glow disabled:opacity-50"
-                        >
-                          Verify Handover OTP
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() => handleVerifyOtp('return')}
-                          className="rounded-xl bg-emerald-500 px-6 py-2.5 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50"
-                        >
-                          Verify Return OTP & Release Escrow
-                        </button>
+                    <div className="space-y-3">
+                      <div className="flex flex-col sm:flex-row gap-3">
+                        <input
+                          type="text"
+                          maxLength={4}
+                          value={otpInput}
+                          onChange={(e) => setOtpInput(e.target.value)}
+                          placeholder="Enter 4-digit OTP"
+                          className="flex-1 rounded-xl bg-slate-100 dark:bg-[#090B10] border border-slate-200 dark:border-white/10 px-4 py-2.5 text-center font-mono text-lg tracking-[0.4em]"
+                        />
+                        {['confirmed', 'approved'].includes(activeBooking.status) ? (
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() => handleVerifyOtp('handover')}
+                            className="rounded-xl bg-loop-gradient px-6 py-2.5 text-xs font-bold text-white shadow-glow disabled:opacity-50"
+                          >
+                            Verify Handover OTP
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() => handleVerifyOtp('return')}
+                            className="rounded-xl bg-emerald-500 px-6 py-2.5 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50"
+                          >
+                            Verify Return OTP & Release Escrow
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Early Return Before Deadline (Without Returning Rental Money) */}
+                      {['active', 'handover_verified'].includes(activeBooking.status) && (
+                        <div className="rounded-xl border border-sky-500/25 bg-sky-500/5 px-4 py-3 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-xs">
+                              <p className="font-bold text-slate-900 dark:text-white">
+                                {tr(
+                                  'Return Early Before Deadline (No Rental Refund)',
+                                  'Retour anticipé avant échéance (sans remboursement du loyer)',
+                                  'إرجاع مبكر قبل انتهاء المدة (بدون استرجاع مبلغ الكراء)'
+                                )}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {user?.id === activeBooking.owner_id
+                                  ? tr(
+                                      'Received the item back early? Close the rental now, keep 100% of your rental payout, and release the renter’s deposit.',
+                                      'Article restitué plus tôt ? Clôturez la location, gardez 100 % du loyer et libérez la caution.',
+                                      'هل استلمت الغرض باكراً؟ يمكنك إنهاء الكراء الآن، والاحتفاظ بمبلغ الكراء كاملاً مع إرجاع الضمان للمكتري.'
+                                    )
+                                  : tr(
+                                      `Want to hand the item back before ${activeBooking.end_date}? Full rental fee stays with the owner (no rental money refunded); only your deposit unlocks on owner confirmation.`,
+                                      `Vous souhaitez rendre l’article avant le ${activeBooking.end_date} ? Le loyer reste acquis au propriétaire (aucun remboursement de loyer) ; seule la caution est restituée après confirmation.`,
+                                      `هل تريد إرجاع الغرض قبل ${activeBooking.end_date}؟ يبقى مبلغ الكراء كاملاً للمالك (بدون استرجاع أموال الكراء) ويُعاد لك الضمان فقط بعد تأكيد الاستلام.`
+                                    )}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => setConfirmEarlyReturn((prev) => !prev)}
+                              className="shrink-0 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3.5 py-2 text-xs font-bold text-sky-400 hover:bg-sky-500/25 disabled:opacity-50"
+                            >
+                              {user?.id === activeBooking.owner_id
+                                ? tr('Confirm Early Return', 'Confirmer retour anticipé', 'تأكيد الإرجاع المبكر')
+                                : tr('Return Early (No Refund)', 'Rendre tôt (sans remboursement)', 'إرجاع مبكر (بدون استرجاع)')}
+                            </button>
+                          </div>
+
+                          {confirmEarlyReturn && (
+                            <div className="rounded-xl bg-slate-100 dark:bg-[#090B10] border border-slate-200 dark:border-white/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="text-slate-600 dark:text-slate-300">
+                                {user?.id === activeBooking.owner_id
+                                  ? tr(
+                                      `Confirm item returned? You receive full rental payout and ${activeBooking.deposit_mad ?? 0} MAD deposit unlocks to renter.`,
+                                      `Confirmer la réception ? Vous recevez l’intégralité du paiement et la caution (${activeBooking.deposit_mad ?? 0} MAD) est libérée.`,
+                                      `تأكيد استلام الغرض؟ ستتلقى مبلغ الكراء كاملاً وسيتم تحرير الضمان (${activeBooking.deposit_mad ?? 0} درهم) للمكتري.`
+                                    )
+                                  : tr(
+                                      'Confirm no rental refund (0 MAD returned for unused days) and notify owner?',
+                                      'Confirmer sans remboursement de loyer (0 MAD pour les jours restants) et notifier le propriétaire ?',
+                                      'تأكيد الإرجاع المبكر بدون استرجاع مبلغ الكراء وإشعار المالك؟'
+                                    )}
+                              </span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={busyAction}
+                                  onClick={() => setConfirmEarlyReturn(false)}
+                                  className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white"
+                                >
+                                  {tr('Cancel', 'Annuler', 'إلغاء')}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyAction}
+                                  onClick={() =>
+                                    handleEarlyReturnAction(user?.id === activeBooking.owner_id ? 'owner' : 'renter')
+                                  }
+                                  className="rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-sky-600 disabled:opacity-50"
+                                >
+                                  {busyAction
+                                    ? tr('Processing...', 'Traitement...', 'جاري التنفيذ...')
+                                    : user?.id === activeBooking.owner_id
+                                      ? tr('Yes, Complete & Keep Full Fee', 'Oui, clôturer (loyer conservé)', 'نعم، تأكيد وإنهاء الكراء')
+                                      : tr('Yes, Notify Early Return', 'Oui, notifier le retour', 'نعم، إرسال الطلب')}
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   )
@@ -710,6 +935,11 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
                     <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 space-y-1.5 text-xs">
                       <p className="font-bold text-emerald-400 flex items-center gap-1.5">
                         <Receipt className="w-4 h-4" /> Proof of Return Receipt ({activeBooking.proof_receipt?.receipt_no || 'VERIFIED'})
+                        {activeBooking.proof_receipt?.early_return && (
+                          <span className="ms-1 rounded-full bg-sky-500/20 border border-sky-500/30 px-2 py-0.5 text-[10px] font-mono text-sky-300">
+                            {tr('Early Return • No Rental Refund', 'Retour anticipé • Sans remboursement', 'إرجاع مبكر • بدون استرجاع')}
+                          </span>
+                        )}
                       </p>
                       <p className="text-slate-300">
                         Owner Payout Released: <strong className="font-mono">{activeBooking.proof_receipt?.owner_payout_mad ?? 0} MAD</strong> • Deposit Refunded:{' '}
@@ -816,6 +1046,19 @@ export function ActiveLoopsPanel({ bookings, refetch }) {
                   </p>
                 ) : (
                   messages.map((m) => {
+                    const isMaskedSafety =
+                      m.moderation_flag === 'masked_removed' ||
+                      String(m.content || '').startsWith('🛡️ Message removed by LOOPA AI Safety');
+                    if (isMaskedSafety) {
+                      return (
+                        <div key={m.id} className="flex justify-center">
+                          <div className="max-w-[92%] rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-200 flex items-center gap-2">
+                            <ShieldCheck className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            <span className="break-words">{m.content}</span>
+                          </div>
+                        </div>
+                      );
+                    }
                     const isMine = m.sender_id === user?.id;
                     const timeStr = m.created_at
                       ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })

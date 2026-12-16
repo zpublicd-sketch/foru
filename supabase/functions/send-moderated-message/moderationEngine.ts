@@ -211,6 +211,34 @@ export interface Stage2Inspection {
   hasUrl: boolean;
 }
 
+// Explicit LOOPA OTP / handover-code coordination check (prevents false positives on "send ur otp number" etc.)
+const OTP_CONTEXT_PATTERN =
+  /(?:\b(?:otp|pin|code\s*otp|otp\s*code|handover\s*code|return\s*code|handover\s*otp|return\s*otp|code\s*(?:de\s*)?(?:remise|retour)|4[- ]?digits?|four[- ]?digits?)\b|رمز\s*(?:التسليم|الإرجاع|الكراء|التأكيد|الاستلام|otp)|كود\s*(?:التسليم|الإرجاع|otp)|أو\s*تي\s*بي|او\s*تي\s*بي)/i;
+
+const EXPLICIT_EXTERNAL_PAYMENT_OR_PLATFORM =
+  /(?:whatsapp|whatsap|watsap|watsapp|wtsap|wtsp|telegram|telegrame|insta|instagram|facebook|fb\.com|snapchat|viber|paypal|cih|attijari|wafacash|cashplus|western\s*union|hors\s*(?:site|plateforme|loopa)|outside\s*loopa|off\s*platform|sans\s*(?:frais|commission)|بلا\s*عمولة|خارج\s*(?:الموقع|المنصة)|واتساب|وتساب|تيليغرام|انستغرام|فيسبوك)/i;
+
+export function isSafeLoopaOtpContext(text: string): boolean {
+  const asciiNormalized = stripInvisibleAndDiacritics(text);
+  const cleaned = normalizeForKeywordScan(text);
+  const collapsed = collapseSeparators(text);
+
+  if (!OTP_CONTEXT_PATTERN.test(asciiNormalized) && !OTP_CONTEXT_PATTERN.test(cleaned)) {
+    return false;
+  }
+  if (containsObfuscatedMoroccanPhone(text)) return false;
+  if (EXPLICIT_OFF_PLATFORM_PATTERNS.some((rx) => rx.test(asciiNormalized) || rx.test(collapsed))) {
+    return false;
+  }
+  if (EXPLICIT_PROFANITY_PATTERNS.some((rx) => rx.test(cleaned) || rx.test(collapsed))) {
+    return false;
+  }
+  if (EXPLICIT_EXTERNAL_PAYMENT_OR_PLATFORM.test(asciiNormalized) || EXPLICIT_EXTERNAL_PAYMENT_OR_PLATFORM.test(cleaned)) {
+    return false;
+  }
+  return true;
+}
+
 export function inspectStage2(text: string): Stage2Inspection {
   const cleaned = normalizeForKeywordScan(text);
   const collapsed = collapseSeparators(text);
@@ -222,7 +250,7 @@ export function inspectStage2(text: string): Stage2Inspection {
     return {
       hardViolation: true,
       violationType: 'off_platform_bypass',
-      severity: 'high',
+      severity: 'medium',
       reasonEn: 'Sharing phone numbers or attempting off-platform contact is not allowed on LOOPA.',
       reasonAr: 'يُمنع مشاركة أرقام الهاتف أو محاولة التواصل خارج منصة LOOPA لحماية الضمان.',
       suspiciousSignals: true,
@@ -238,7 +266,7 @@ export function inspectStage2(text: string): Stage2Inspection {
     return {
       hardViolation: true,
       violationType: 'off_platform_bypass',
-      severity: 'high',
+      severity: 'medium',
       reasonEn: 'External messaging links or social handles are blocked to protect your Escrow.',
       reasonAr: 'تم حظر روابط التواصل الخارجية لحماية أموال الضمان داخل المنصة.',
       suspiciousSignals: true,
@@ -251,11 +279,25 @@ export function inspectStage2(text: string): Stage2Inspection {
     return {
       hardViolation: true,
       violationType: 'profanity',
-      severity: 'high',
+      severity: 'medium',
       reasonEn: 'Abusive language or profanity violates LOOPA community safety guidelines.',
       reasonAr: 'السبّ أو الألفاظ المسيئة مخالفة لقواعد السلامة في LOOPA.',
       suspiciousSignals: true,
       hasDigits,
+      hasUrl,
+    };
+  }
+
+  // Genuine LOOPA OTP queries ("send ur number of otp", "4-digit otp code") stay safe without triggering Stage 3 false alarms
+  if (isSafeLoopaOtpContext(text)) {
+    return {
+      hardViolation: false,
+      violationType: 'none',
+      severity: 'low',
+      reasonEn: '',
+      reasonAr: '',
+      suspiciousSignals: false,
+      hasDigits: false,
       hasUrl,
     };
   }
@@ -280,6 +322,7 @@ export function isTrivialFastPass(text: string, stage2: Stage2Inspection): boole
   const trimmed = String(text || '').trim();
   if (!trimmed) return true;
   if (/^\[IMG\]https?:\/\/\S+$/i.test(trimmed)) return true;
+  if (isSafeLoopaOtpContext(trimmed)) return true;
 
   if (stage2.hardViolation || stage2.suspiciousSignals || stage2.hasDigits || stage2.hasUrl) {
     return false;
@@ -310,17 +353,23 @@ export function buildModerationPrompt(
           .join('\n');
 
   return [
-    'You are LOOPA Trust & Safety AI Moderator for a Moroccan peer-to-peer rental marketplace.',
-    'Analyze [SENDER]\'s new message IN CONTEXT of the last 5 messages.',
+    'You are LOOPA Trust & Safety AI Moderator for LOOPA, a Moroccan peer-to-peer rental marketplace with Escrow and 4-digit OTP codes.',
+    'Analyze [SENDER]\'s new message IN CONTEXT of the last 5 messages accurately and avoid false positives.',
     'Languages supported: Moroccan Darija (Arabic & Latin/Arabizi like 3, 7, 9, watsap, nmrtk, 3tini, m3aya), Modern Arabic, French, and English.',
     '',
-    'RULES:',
-    '1. Allow normal rental coordination (dates, condition, delivery, product model numbers like "DJI Mini 3", "Canon 5D", prices like "150 MAD").',
-    '2. Block "off_platform_bypass" if [SENDER] asks for or shares phone/WhatsApp/Telegram/Instagram/Facebook or asks to pay cash outside LOOPA to bypass escrow/fees.',
-    '3. Block "profanity" or "harassment" if insulting, threatening, or abusive.',
-    '4. INNOCENT-USER PROTECTION ("sender_only" vs "both_users"):',
-    '   - Default to "sender_only" when ONLY [SENDER] violates rules or unilaterally asks/spams.',
-    '   - Set "involved_parties": "both_users" and "violation_type": "mutual_collusion" ONLY when BOTH [OTHER_USER] in recent history AND [SENDER] in the new message clearly agree to bypass LOOPA together (e.g., [OTHER_USER] proposed WhatsApp/outside cash AND [SENDER] agrees or shares their contact).',
+    'LEGITIMATE / ALWAYS ALLOWED (RETURN is_violation: false):',
+    '1. 4-DIGIT OTP VERIFICATION CODES: On LOOPA, renters and owners exchange a 4-digit Handover OTP and Return OTP inside booking chat to confirm pickup/return. Any message asking for or sharing the OTP (e.g., "send ur number of otp", "give me otp code", "what is the 4-digit number", "3tini code otp", "رمز التسليم", or sharing a standalone 4-digit OTP like "8609") is 100% ALLOWED (`is_violation: false`). NEVER confuse "OTP number" with a phone number!',
+    '2. RENTAL LOGISTICS & SPECS: Pickup locations/landmarks (e.g. Maarif, Gueliz), meetup times ("at 5pm", "17h30"), dates, condition questions, prices/deposits in MAD/DH ("200 MAD", "1500 dh"), and equipment model numbers ("Sony A7 III", "DJI Mini 3", "128GB").',
+    '',
+    'VIOLATIONS TO BLOCK (ONLY WHEN GENUINE):',
+    '1. "off_platform_bypass": [SENDER] shares or solicits personal phone numbers (Moroccan 06/07/+212), WhatsApp/Telegram/Instagram/Facebook/Snapchat handles or links, or asks to pay via external cash/bank transfer (CIH/Attijari/PayPal) outside LOOPA to bypass fees/escrow.',
+    '2. "profanity" / "harassment": Clear insults, slurs, threats, or abusive harassment.',
+    '3. "mutual_collusion": ONLY when BOTH [OTHER_USER] in recent history AND [SENDER] explicitly agree to move off LOOPA together.',
+    '',
+    'SEVERITY CALIBRATION (CRITICAL — CONTROLS PROGRESSIVE STRIKES):',
+    '- "low" or "medium": Phone number, social link/handle, off-platform cash suggestion, mild profanity (triggers message removal + strike warning; user gets suspended ONLY after 3 repeated violations).',
+    '- "high": Explicit repeated harassment or clear intentional scam.',
+    '- "critical": ONLY severe violence threats, extortion, CSAM, or malicious phishing links.',
     '',
     'RETURN STRICT JSON ONLY matching exact schema:',
     '{"is_violation": boolean, "violation_type": "none"|"profanity"|"off_platform_bypass"|"mutual_collusion"|"harassment", "severity": "low"|"medium"|"high"|"critical", "involved_parties": "sender_only"|"both_users", "confidence": number, "reason_ar": "شرح مختصر بالعربية", "reason_en": "Short explanation in English"}',

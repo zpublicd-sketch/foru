@@ -231,9 +231,42 @@ Deno.serve(async (req) => {
         ? penaltyResult.outcomes.find((o: { user_id?: string }) => o.user_id === user.id)
         : null;
 
+      const strikes = Number(senderOutcome?.strikes || 1);
+      const maxStrikes = 3;
+      const statusOut = senderOutcome?.account_status || senderProfile?.account_status || 'warned';
+      const strikeBadge =
+        statusOut === 'banned'
+          ? `Account Banned — ${strikes} strikes`
+          : statusOut === 'suspended'
+            ? `Suspended 7d — ${strikes}/${maxStrikes} strikes`
+            : `Warning ${Math.min(strikes, maxStrikes)}/${maxStrikes}`;
+      const safePlaceholderText = `🛡️ Message removed by LOOPA AI Safety — ${modResult.verdict.reason_en} (${strikeBadge})`;
+
+      const { data: maskedRow } = await adminClient
+        .from('messages')
+        .insert({
+          sender_id: user.id,
+          receiver_id: receiverId,
+          content: safePlaceholderText,
+          message_type: 'system',
+          attachment_url: '',
+          is_admin_message: false,
+          is_blocked: false,
+          moderation_flag: 'masked_removed',
+          ...(conversationId ? { conversation_id: conversationId } : {}),
+          ...(bookingId ? { booking_id: bookingId } : {}),
+        })
+        .select('*')
+        .single();
+
       return jsonResponse({
         ok: false,
         blocked: true,
+        masked_removed: Boolean(maskedRow),
+        masked_message: maskedRow || null,
+        strikes,
+        max_strikes: maxStrikes,
+        strikes_remaining: Math.max(0, maxStrikes - strikes),
         stage: modResult.stage,
         ai_provider: modResult.aiProvider,
         violation_type: modResult.verdict.violation_type,
@@ -241,7 +274,7 @@ Deno.serve(async (req) => {
         involved_parties: modResult.verdict.involved_parties,
         reason_en: modResult.verdict.reason_en,
         reason_ar: modResult.verdict.reason_ar,
-        account_status: senderOutcome?.account_status || senderProfile?.account_status || 'warned',
+        account_status: statusOut,
         action_taken: penaltyResult?.action_taken || 'warned_blocked',
       });
     }

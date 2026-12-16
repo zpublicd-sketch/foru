@@ -75,6 +75,9 @@ export const ModerationIncidentsPanel: React.FC<ModerationIncidentsPanelProps> =
         .limit(80),
     ]);
 
+    if (incRes.error || appRes.error) {
+      console.error('[ModerationIncidentsPanel] Load error:', incRes.error || appRes.error);
+    }
     const nextIncidents = incRes.data || [];
     const nextAppeals = appRes.data || [];
     setIncidents(nextIncidents);
@@ -82,7 +85,8 @@ export const ModerationIncidentsPanel: React.FC<ModerationIncidentsPanelProps> =
     setLoading(false);
 
     const pendingCount = nextAppeals.filter((a) => a.status === 'pending').length;
-    onPendingCountChange?.(pendingCount);
+    const unreviewedCount = nextIncidents.filter((i) => !i.reviewed_by_admin).length;
+    onPendingCountChange?.(pendingCount + unreviewedCount);
   }, [onPendingCountChange]);
 
   useEffect(() => {
@@ -165,6 +169,7 @@ export const ModerationIncidentsPanel: React.FC<ModerationIncidentsPanelProps> =
     setMarkingId(null);
     if (!error) {
       await loadData();
+      onAfterChange?.();
     }
   };
 
