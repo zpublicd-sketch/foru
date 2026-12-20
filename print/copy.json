@@ -1,0 +1,170 @@
+{
+  "meta": {
+    "brand": "LOOPA",
+    "city": "Casablanca, Maroc",
+    "baseUrl": "https://loopa-henna-ten.vercel.app",
+    "shortUrlFallback": "loopa-henna-ten.vercel.app",
+    "taglineEn": "Don’t buy it. Loop it.",
+    "primaryLanguage": "fr",
+    "showArabicSecondary": true,
+    "placeholders": {
+      "whatsappPhone": "[+212 6XX XX XX XX]",
+      "socialHandle": "[@loopa.ma]",
+      "supportEmail": "[hello@loopa.ma]"
+    },
+    "notePlaceholders": "Remplacer les champs entre crochets [ ... ] avant l'impression finale. Le numéro WhatsApp détecté sur l'écran de maintenance contient 11 chiffres après 212 (à vérifier)."
+  },
+  "posterMain": {
+    "utmSource": "poster_a3",
+    "qrSvg": "../assets/qr-poster-a3.svg",
+    "heroImage": "../assets/hero-gear.jpg",
+    "fr": {
+      "kicker": "CASABLANCA · LOCATION ENTRE PARTICULIERS",
+      "headlineTop": "Louez malin.",
+      "headlineAccent": "Ne l’achetez plus.",
+      "benefits": [
+        "Économisez jusqu’à 80 % sur le neuf",
+        "Caméras, outils, camping & sono dès 55 MAD/j",
+        "Identité vérifiée · Paiement sécurisé · OTP 4 chiffres"
+      ],
+      "qrLabel": "Scannez pour louer",
+      "ctaPill": "8 PTS = 1 MAD · -80 %"
+    },
+    "ar": {
+      "kicker": "الدار البيضاء · كراء بين الأفراد",
+      "headline": "اكري بذكاء. بلا ما تشري.",
+      "subline": "كاميرات، أدوات، تخييم وسماعات بأمان تام",
+      "qrLabel": "امسح الرمز للبدء"
+    }
+  },
+  "posterVariants": {
+    "v1Savings": {
+      "utmSource": "poster_a3_v1",
+      "qrSvg": "../assets/qr-poster-a3-v1.svg",
+      "heroImage": "../assets/cat-photo.jpg",
+      "angle": "Économies / Coût d’achat",
+      "fr": {
+        "kicker": "ANGLE A · ÉCONOMIES",
+        "headlineTop": "Pourquoi payer",
+        "headlineAccent": "10× trop cher ?",
+        "benefits": [
+          "Sony A7 III, drones & objectifs dès 180 MAD/j",
+          "Zéro achat inutile, zéro placard encombré",
+          "Économisez jusqu’à 80 % sur chaque projet"
+        ],
+        "qrLabel": "Scannez pour économiser",
+        "statBig": "-80%",
+        "statLabel": "vs. prix neuf"
+      },
+      "ar": {
+        "headline": "علاش تشري غالي؟ اكري حتى بـ 80% أقل",
+        "qrLabel": "امسح الرمز ووفّر"
+      }
+    },
+    "v2Earn": {
+      "utmSource": "poster_a3_v2",
+      "qrSvg": "../assets/qr-poster-a3-v2.svg",
+      "heroImage": "../assets/cat-diy.jpg",
+      "angle": "Revenus / Propriétaires",
+      "fr": {
+        "kicker": "ANGLE B · REVENUS",
+        "headlineTop": "Votre matériel dort ?",
+        "headlineAccent": "Faites-le gagner.",
+        "benefits": [
+          "Gardez 85 % sur chaque location confirmée",
+          "Publiez votre annonce en 60 secondes",
+          "Caution séquestre + photos + code OTP"
+        ],
+        "qrLabel": "Scannez pour publier",
+        "statBig": "85%",
+        "statLabel": "pour vous"
+      },
+      "ar": {
+        "headline": "معداتك كتضيع؟ ربّح منها حتى 85%",
+        "qrLabel": "امسح الرمز واعرض"
+      }
+    },
+    "v3Lifestyle": {
+      "utmSource": "poster_a3_v3",
+      "qrSvg": "../assets/qr-poster-a3-v3.svg",
+      "heroImage": "../assets/cat-camping.jpg",
+      "angle": "Lifestyle / Confiance Maroc",
+      "fr": {
+        "kicker": "ANGLE C · WEEK-END & CAMPUS",
+        "headlineTop": "Partez léger.",
+        "headlineAccent": "Louez l’essentiel.",
+        "benefits": [
+          "Tentes Atlas, sono & projecteurs près de vous",
+          "Membres vérifiés par CIN partout au Maroc",
+          "Remise sécurisée par code OTP en 2 minutes"
+        ],
+        "qrLabel": "Scannez pour explorer",
+        "statBig": "100%",
+        "statLabel": "vérifié CIN"
+      },
+      "ar": {
+        "headline": "خرج خفيف. كلشي متوفر قريب ليك",
+        "qrLabel": "امسح الرمز واكتشف"
+      }
+    }
+  },
+  "flyerA5": {
+    "utmSource": "flyer_a5",
+    "qrSvg": "../assets/qr-flyer-a5.svg",
+    "frontImage": "../assets/hero-gear.jpg",
+    "backImage": "../assets/handover.jpg",
+    "front": {
+      "fr": {
+        "kicker": "CASABLANCA · 18–30 ANS",
+        "headlineTop": "Besoin d’un truc ?",
+        "headlineAccent": "Louez-le.",
+        "subline": "Caméras, outils, tentes & sono près de vous — sans tout acheter.",
+        "qrLabel": "Scannez pour louer",
+        "badge": "-80% vs neuf"
+      },
+      "ar": {
+        "headline": "محتاج شي حاجة؟ اكريها بلا ما تشريها.",
+        "qrLabel": "امسح الرمز للبدء"
+      }
+    },
+    "back": {
+      "fr": {
+        "eyebrow": "COMMENT ÇA MARCHE",
+        "title": "3 étapes. Zéro prise de tête.",
+        "steps": [
+          {
+            "num": "01",
+            "title": "Trouvez ou publiez",
+            "desc": "Cherchez près de chez vous ou listez en 60s."
+          },
+          {
+            "num": "02",
+            "title": "Remise OTP sécurisée",
+            "desc": "Photos d’état + code OTP à 4 chiffres."
+          },
+          {
+            "num": "03",
+            "title": "Rendez & gagnez",
+            "desc": "Séquestre libéré + 8 Pts = 1 MAD."
+          }
+        ],
+        "benefitsTitle": "POURQUOI LOOPA ?",
+        "benefits": [
+          "Économisez jusqu’à 80 % vs l’achat",
+          "Gardez 85 % en louant votre matériel",
+          "Membres vérifiés CIN & caution escrow"
+        ],
+        "contactTitle": "CONTACT & RÉSEAUX",
+        "cities": "Casablanca · Rabat · Marrakech · Tanger"
+      },
+      "ar": {
+        "title": "3 خطوات سهلة وآمنة",
+        "steps": [
+          "ابحث أو اعرض معداتك في 60 ثانية",
+          "تسلّم بأمان عبر صور الحالة ورمز OTP",
+          "أرجع واربح نقاط (8 نقاط = 1 درهم)"
+        ]
+      }
+    }
+  }
+}

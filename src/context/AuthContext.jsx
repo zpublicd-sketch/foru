@@ -30,7 +30,7 @@ function parseAuthUrlContext() {
     hashParams.get('error') ||
     '';
   const isOAuthPending = window.sessionStorage.getItem('loopa-oauth-pending') === '1';
-  const isEmailType = ['recovery', 'signup', 'email_change', 'magiclink', 'invite'].includes(type);
+  const isEmailType = ['recovery', 'signup', 'email_change', 'magiclink', 'invite', 'oauth_confirm'].includes(type);
   return {
     type,
     hasTokenOrCode,
@@ -60,7 +60,7 @@ export function AuthProvider({ children }) {
     if (initialAuthUrl.errorDesc) {
       return { type: 'error', message: initialAuthUrl.errorDesc };
     }
-    if (['signup', 'email_change', 'magiclink', 'invite'].includes(initialAuthUrl.type)) {
+    if (['signup', 'email_change', 'magiclink', 'invite', 'oauth_confirm'].includes(initialAuthUrl.type)) {
       return { type: initialAuthUrl.type, message: initialAuthUrl.message || '' };
     }
     if (initialAuthUrl.message) {
@@ -398,6 +398,22 @@ export function AuthProvider({ children }) {
     [fetchProfile, user]
   );
 
+  const confirmEmailVerification = useCallback(async () => {
+    if (!supabase || !user?.id) return false;
+    try {
+      const { data: verified, error } = await supabase.rpc('mark_email_verified');
+      if (error) return false;
+      await fetchProfile(user.id, user, { syncEmail: true });
+      return Boolean(verified);
+    } catch {
+      return false;
+    }
+  }, [fetchProfile, user]);
+
+  const needsEmailConfirmation = Boolean(
+    user && profile?.role !== 'admin' && profile?.email_verified === false
+  );
+
   const authValue = useMemo(
     () => ({
       session,
@@ -410,6 +426,8 @@ export function AuthProvider({ children }) {
       isVerifiedOwner: Boolean(
         profile?.verified_owner || ['approved', 'verified'].includes(profile?.kyc_status)
       ),
+      needsEmailConfirmation,
+      confirmEmailVerification,
       oauthRedirectReady,
       consumeOAuthRedirect,
       passwordRecovery,
@@ -428,6 +446,8 @@ export function AuthProvider({ children }) {
       user,
       profile,
       loading,
+      needsEmailConfirmation,
+      confirmEmailVerification,
       oauthRedirectReady,
       consumeOAuthRedirect,
       passwordRecovery,

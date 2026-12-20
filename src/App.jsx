@@ -92,7 +92,7 @@ const NotFoundPage = lazy(() =>
 );
 
 function ProtectedRoute({ children, requireAdmin = false, userOnly = false }) {
-  const { user, isAdmin, loading, voluntarySignOut } = useAuth();
+  const { user, isAdmin, loading, voluntarySignOut, needsEmailConfirmation } = useAuth();
   const location = useLocation();
   if (!loading && !user) {
     return (
@@ -102,6 +102,9 @@ function ProtectedRoute({ children, requireAdmin = false, userOnly = false }) {
         state={voluntarySignOut ? null : { from: `${location.pathname}${location.search}` }}
       />
     );
+  }
+  if (!loading && needsEmailConfirmation) {
+    return <Navigate to="/auth?confirm=email" replace />;
   }
   if (!loading && requireAdmin && !isAdmin) return <Navigate to="/dashboard" replace />;
   if (!loading && userOnly && isAdmin) return <Navigate to="/admin" replace />;
@@ -262,6 +265,8 @@ function OAuthRedirectHandler() {
     user,
     isAdmin,
     loading,
+    needsEmailConfirmation,
+    confirmEmailVerification,
     oauthRedirectReady,
     consumeOAuthRedirect,
     passwordRecovery,
@@ -354,8 +359,35 @@ function OAuthRedirectHandler() {
       return;
     }
 
+    if (type === 'oauth_confirm') {
+      if (!user) return;
+      consumeAuthCallbackNotice();
+      confirmEmailVerification?.().then(() => {
+        if (typeof window !== 'undefined') {
+          window.sessionStorage.removeItem(`loopa-oauth-confirm-sent-${user.id}`);
+        }
+        addToast({
+          title: tr('Email confirmed!', 'E-mail confirmé !', 'تم تأكيد البريد الإلكتروني!'),
+          description: tr(
+            'Your LOOPA account is verified and ready to use.',
+            'Votre compte LOOPA est vérifié et prêt à être utilisé.',
+            'تم توثيق حسابك في LOOPA وهو جاهز الآن.'
+          ),
+          type: 'success',
+          duration: 6000,
+        });
+        if (!passwordRecovery && (!effectiveMaintenanceMode || isAdmin) && ['/', '/auth'].includes(location.pathname)) {
+          navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
+        }
+      });
+      return;
+    }
+
     if (type === 'magiclink') {
       consumeAuthCallbackNotice();
+      if (user && needsEmailConfirmation) {
+        confirmEmailVerification?.();
+      }
       addToast({
         title: tr('Signed in via Magic Link!', 'Connecté par lien magique !', 'تم الدخول عبر الرابط السحري!'),
         description: tr('Welcome back to LOOPA.', 'Bon retour sur LOOPA.', 'مرحباً بعودتك إلى LOOPA.'),
@@ -380,6 +412,8 @@ function OAuthRedirectHandler() {
     loading,
     authCallbackNotice,
     consumeAuthCallbackNotice,
+    confirmEmailVerification,
+    needsEmailConfirmation,
     refreshProfile,
     addToast,
     tr,
@@ -406,6 +440,20 @@ function OAuthRedirectHandler() {
         });
         return;
       }
+      if (needsEmailConfirmation) {
+        addToast({
+          title: tr('Confirm your Gmail', 'Confirmez votre Gmail', 'أكد بريدك Gmail'),
+          description: tr(
+            'We sent a confirmation link to your inbox to finish signing up.',
+            'Nous avons envoyé un lien de confirmation dans votre boîte mail pour finaliser votre inscription.',
+            'أرسلنا رابط تأكيد إلى بريدك الإلكتروني لإتمام إنشاء حسابك.'
+          ),
+          type: 'info',
+          duration: 7000,
+        });
+        navigate('/auth?confirm=email', { replace: true });
+        return;
+      }
       const target = isAdmin ? '/admin' : '/dashboard';
       addToast({
         title: tr('Welcome to LOOPA!', 'Bienvenue sur LOOPA !', 'مرحباً بك في LOOPA!'),
@@ -414,7 +462,7 @@ function OAuthRedirectHandler() {
       });
       navigate(target, { replace: true });
     }
-  }, [loading, settingsLoading, user, isAdmin, effectiveMaintenanceMode, oauthRedirectReady, passwordRecovery, consumeOAuthRedirect, addToast, tr, navigate]);
+  }, [loading, settingsLoading, user, isAdmin, needsEmailConfirmation, effectiveMaintenanceMode, oauthRedirectReady, passwordRecovery, consumeOAuthRedirect, addToast, tr, navigate]);
 
   return null;
 }

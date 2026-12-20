@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LOOPA — Flyer A5 Recto-Verso (154×216 mm avec fond perdu)</title>
+  
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    @page { size: 154mm 216mm; margin: 0; }
+    
+  :root {
+    --bg: #0B0D14;
+    --surface: #131622;
+    --surface-2: #1A1E2E;
+    --coral: #FF5A5F;
+    --coral-cmyk-safe: #E05258;
+    --coral-text: #FF8A8E; /* >= 6.8:1 contrast on #0B0D14 and #131622 */
+    --grad: linear-gradient(135deg, #FF5A5F 0%, #FF8A3D 100%);
+    --text: #F8FAFC;
+    --text-2: #CBD5E1; /* >= 12:1 on #0B0D14 */
+    --border: rgba(255, 255, 255, 0.14);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body {
+    background: #05060A;
+    color: var(--text);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .lang-ar { font-family: 'Cairo', 'Plus Jakarta Sans', sans-serif; direction: rtl; unicode-bidi: isolate; }
+  .grad-text {
+    background: var(--grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    display: inline-block;
+    padding-bottom: 0.05em;
+  }
+  .toolbar {
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 9999;
+    display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px;
+    background: rgba(19, 22, 34, 0.92); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 14px 36px rgba(0,0,0,0.6);
+    font-size: 12px; white-space: nowrap;
+  }
+  .tb-title { font-family: 'Syne', sans-serif; font-weight: 800; color: #fff; padding-right: 8px; border-right: 1px solid rgba(255,255,255,0.14); }
+  .tb-btn {
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #fff;
+    padding: 5px 11px; border-radius: 999px; font-weight: 600; font-size: 11.5px; cursor: pointer;
+    text-decoration: none; font-family: 'Plus Jakarta Sans', sans-serif;
+  }
+  .tb-btn:hover { background: rgba(255,255,255,0.14); }
+  .tb-btn.is-active { background: rgba(34,211,238,0.2); border-color: rgba(34,211,238,0.6); color: #67e8f9; }
+  .tb-btn-primary { border: none; background: var(--grad); font-weight: 700; }
+  .desk { padding: 66px 20px 44px; display: flex; flex-direction: column; align-items: center; gap: 28px; }
+  .crop-marks { position: absolute; inset: 0; z-index: 60; pointer-events: none; }
+  .guides { display: none; position: absolute; inset: 0; z-index: 55; pointer-events: none; }
+  body.show-guides .guides { display: block; }
+  .trim-guide { position: absolute; inset: 3mm; border: 0.4mm dashed rgba(34,211,238,0.85); }
+  .safe-guide { position: absolute; inset: 11mm; border: 0.4mm dashed rgba(255,90,95,0.85); }
+  .zellige { position: absolute; pointer-events: none; z-index: 1; }
+  .qr-svg-wrap svg { width: 100%; height: 100%; display: block; }
+  /* Primary language toggle: swap FR <-> AR order cleanly */
+  body[data-primary="ar"] .bilingual-swap { flex-direction: column-reverse; }
+  @media print {
+    html, body { background: var(--bg) !important; margin: 0 !important; padding: 0 !important; }
+    .no-print, .guides { display: none !important; }
+    .desk { padding: 0 !important; gap: 0 !important; display: block !important; }
+    .sheet { box-shadow: none !important; margin: 0 !important; }
+  }
+
+    .sheet {
+      width: 154mm; height: 216mm;
+      padding: 12mm; /* 3mm bleed + 9mm safe inside trim! */
+      position: relative; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      display: flex; flex-direction: column; justify-content: space-between; gap: 3.6mm;
+      page-break-after: always; break-after: page;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.8);
+    }
+    .sheet:last-of-type { page-break-after: auto; break-after: auto; }
+    .sheet > *:not(.zellige):not(.crop-marks):not(.guides):not(.glow) { position: relative; z-index: 5; }
+    .glow { position: absolute; border-radius: 9999px; filter: blur(22mm); pointer-events: none; z-index: 0; }
+    .row-top { display: flex; align-items: center; justify-content: space-between; gap: 3mm; }
+    .logo-lockup { display: inline-flex; align-items: center; gap: 2.2mm; direction: ltr; }
+    .logo-word { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 14.5pt; letter-spacing: -0.04em; color: #fff; line-height: 1; }
+    /* STRICT A5 MIN FONT SIZE: 8 pt EVERYWHERE */
+    .kicker {
+      font-size: 8pt; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+      color: var(--coral-text); background: var(--surface); border: 1px solid rgba(255,90,95,0.45);
+      padding: 1.2mm 2.8mm; border-radius: 999px; white-space: nowrap;
+    }
+    .h1-front { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 27pt; line-height: 0.96; letter-spacing: -0.04em; color: #fff; }
+    .ar-front { font-size: 13pt; font-weight: 700; color: var(--text-2); margin-top: 1.6mm; line-height: 1.28; text-align: left; }
+    .sub-front { font-size: 9pt; color: var(--text-2); line-height: 1.38; margin-top: 1.6mm; }
+    .hero-a5 { position: relative; height: 60mm; border-radius: 4mm; overflow: hidden; border: 1px solid var(--border); }
+    .hero-a5 img, .back-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .hero-badge-a5 {
+      position: absolute; top: 2.8mm; right: 2.8mm;
+      background: var(--grad); color: #0B0D14;
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: 9pt;
+      padding: 1.3mm 3.2mm; border-radius: 999px;
+    }
+    .qr-dock-a5 {
+      background: var(--surface); border: 1.5px solid rgba(255,90,95,0.5);
+      border-radius: 4.5mm; padding: 3.4mm 4mm;
+      display: flex; align-items: center; justify-content: space-between; gap: 4mm;
+    }
+    .qr-meta-a5 { display: flex; flex-direction: column; align-items: flex-start; gap: 1.2mm; text-align: left; }
+    .qr-label-a5 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 13pt; color: #fff; line-height: 1.05; }
+    .qr-ar-a5 { font-size: 10.5pt; font-weight: 700; color: var(--coral-text); text-align: left; }
+    .qr-url-a5 { font-size: 8.2pt; font-weight: 700; color: var(--text-2); }
+    .tagline-a5 { font-size: 8pt; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; }
+    /* QR MINIMUM 2.5 cm on A5 -> 34 mm white quiet zone */
+    .qr-box-a5 { width: 34mm; height: 34mm; flex-shrink: 0; background: #fff; padding: 1.8mm; border-radius: 2.8mm; }
+    /* Back Page */
+    .h2-back { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 16.5pt; line-height: 1.06; color: #fff; margin-top: 1.6mm; }
+    .ar-back { font-size: 11pt; font-weight: 700; color: var(--coral-text); margin-top: 1mm; text-align: left; }
+    .back-photo { height: 40mm; border-radius: 3.8mm; overflow: hidden; border: 1px solid var(--border); margin-top: 2mm; }
+    .steps-list { display: flex; flex-direction: column; gap: 2.2mm; }
+    .step-row {
+      display: flex; align-items: center; gap: 3mm;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 3mm; padding: 2.4mm 3.2mm;
+    }
+    .step-num { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 13pt; min-width: 8mm; }
+    .step-title { font-size: 9.5pt; font-weight: 800; color: #fff; line-height: 1.15; }
+    .step-desc { font-size: 8pt; color: var(--text-2); line-height: 1.28; margin-top: 0.4mm; }
+    .benefits-card { background: var(--surface); border: 1px solid rgba(255,90,95,0.35); border-radius: 3.5mm; padding: 2.8mm 3.5mm; }
+    .sec-label { font-size: 8pt; font-weight: 800; color: var(--coral-text); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 1.4mm; }
+    .b-list { list-style: none; display: flex; flex-direction: column; gap: 1.1mm; font-size: 8.4pt; color: var(--text); font-weight: 600; }
+    .b-list li::before { content: '✓  '; color: var(--coral-text); font-weight: 800; }
+    .contact-bar {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 3.5mm; padding: 2.8mm 3.5mm;
+      display: flex; flex-direction: column; gap: 1.2mm;
+      font-size: 8.2pt; color: var(--text-2);
+    }
+    .contact-grid { display: flex; justify-content: space-between; gap: 2mm; flex-wrap: wrap; font-weight: 700; color: #fff; font-size: 8pt; }
+    @media print { html, body { width: 154mm; } }
+  </style>
+</head>
+<body data-primary="fr">
+  
+<div class="toolbar no-print" role="region" aria-label="Print Preview Controls">
+  <span class="tb-title">Flyer A5 · 154×216 mm Bleed</span>
+  <button type="button" class="tb-btn" id="btn-guides">Trim/Safe</button>
+  <button type="button" class="tb-btn" id="btn-lang">FR / AR</button>
+  <button type="button" class="tb-btn" id="btn-squint">Squint Test</button>
+  <button type="button" class="tb-btn tb-btn-primary" onclick="window.print()">Print PDF</button>
+</div>
+<style>body.squint .sheet { filter: blur(5px); }</style>
+<script>
+  document.getElementById('btn-guides')?.addEventListener('click', function () {
+    this.classList.toggle('is-active', document.body.classList.toggle('show-guides'));
+  });
+  document.getElementById('btn-squint')?.addEventListener('click', function () {
+    this.classList.toggle('is-active', document.body.classList.toggle('squint'));
+  });
+  document.getElementById('btn-lang')?.addEventListener('click', function () {
+    const cur = document.body.getAttribute('data-primary') || 'fr';
+    const next = cur === 'fr' ? 'ar' : 'fr';
+    document.body.setAttribute('data-primary', next);
+    this.textContent = next === 'fr' ? 'FR / AR' : 'AR / FR';
+  });
+</script>
+  <main class="desk">
+    <!-- RECTO / FRONT -->
+    <section class="sheet" aria-label="Flyer A5 Recto">
+      <div class="glow" style="width:90mm;height:90mm;top:-22mm;right:-20mm;background:rgba(255,90,95,0.22);"></div>
+      <div class="glow" style="width:80mm;height:80mm;bottom:-20mm;left:-20mm;background:rgba(255,138,61,0.16);"></div>
+      <svg class="zellige" style="top:0; right:0; width:54mm; height:54mm; opacity:0.08;" viewBox="0 0 280 280" fill="none" aria-hidden="true">
+  <defs>
+    <radialGradient id="zm-a5f-tr" cx="85%" cy="15%" r="85%">
+      <stop offset="0%" stop-color="white" stop-opacity="1" />
+      <stop offset="100%" stop-color="white" stop-opacity="0" />
+    </radialGradient>
+    <mask id="zf-a5f-tr">
+      <rect width="280" height="280" fill="url(#zm-a5f-tr)" />
+    </mask>
+  </defs>
+  <g mask="url(#zf-a5f-tr)" stroke="#FFFFFF" stroke-width="1.1">
+    <polygon points="200,20 225,75 280,100 225,125 200,180 175,125 120,100 175,75" />
+    <rect x="143" y="43" width="114" height="114" transform="rotate(45 200 100)" />
+    <rect x="143" y="43" width="114" height="114" />
+    <circle cx="200" cy="100" r="36" />
+    <circle cx="200" cy="100" r="76" stroke-dasharray="3 5" />
+    <polygon points="80,120 98,162 140,180 98,198 80,240 62,198 20,180 62,162" />
+    <rect x="38" y="138" width="84" height="84" transform="rotate(45 80 180)" />
+  </g>
+</svg>
+      <svg class="crop-marks" viewBox="0 0 154 216" width="154mm" height="216mm" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="0.2">
+    <!-- Top-Left -->
+    <line x1="0" y1="3" x2="2.2" y2="3" />
+    <line x1="3" y1="0" x2="3" y2="2.2" />
+    <!-- Top-Right -->
+    <line x1="154" y1="3" x2="151.8" y2="3" />
+    <line x1="151" y1="0" x2="151" y2="2.2" />
+    <!-- Bottom-Left -->
+    <line x1="0" y1="213" x2="2.2" y2="213" />
+    <line x1="3" y1="216" x2="3" y2="213.8" />
+    <!-- Bottom-Right -->
+    <line x1="154" y1="213" x2="151.8" y2="213" />
+    <line x1="151" y1="216" x2="151" y2="213.8" />
+  </g>
+</svg>
+      <div class="guides no-print" aria-hidden="true"><div class="trim-guide"></div><div class="safe-guide"></div></div>
+
+      <header class="row-top">
+        <div class="logo-lockup">
+          <svg width="26" height="26" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="lgA5F" x1="4" y1="6" x2="44" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E84393" />
+      <stop offset="100%" stop-color="#F97316" />
+    </linearGradient>
+  </defs>
+  <circle cx="24" cy="24" r="21" stroke="url(#lgA5F)" stroke-width="2.5" stroke-opacity="0.22" />
+  <path d="M11.5 22.5C12.3 15.6 18.2 10.5 25.2 10.5C30.4 10.5 34.9 13.3 37.2 17.5" stroke="url(#lgA5F)" stroke-width="3.5" stroke-linecap="round" />
+  <path d="M38.5 11.5L38 18.4L31.2 17.6" stroke="url(#lgA5F)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M36.5 25.5C35.7 32.4 29.8 37.5 22.8 37.5C17.6 37.5 13.1 34.7 10.8 30.5" stroke="url(#lgA5F)" stroke-width="3.5" stroke-linecap="round" />
+  <path d="M9.5 36.5L10 29.6L16.8 30.4" stroke="url(#lgA5F)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="24" cy="24" r="3.2" fill="url(#lgA5F)" />
+</svg>
+          <span class="logo-word">LOOPA</span>
+        </div>
+        <span class="kicker">CASABLANCA · 18–30 ANS</span>
+      </header>
+
+      <div class="hero-a5">
+        <img src="../assets/hero-gear.jpg" alt="LOOPA rentable gear" />
+        <span class="hero-badge-a5">-80% vs neuf</span>
+      </div>
+
+      <div class="bilingual-swap" style="display:flex;flex-direction:column;gap:0.8mm;">
+        <h1 class="h1-front">Besoin d’un truc ?<br /><span class="grad-text">Louez-le.</span></h1>
+        <p class="ar-front lang-ar" lang="ar">محتاج شي حاجة؟ اكريها بلا ما تشريها.</p>
+        <p class="sub-front">Caméras, outils, tentes & sono près de vous — sans tout acheter.</p>
+      </div>
+
+      <footer class="qr-dock-a5">
+        <div class="qr-meta-a5">
+          <span class="qr-label-a5">Scannez pour louer</span>
+          <span class="qr-ar-a5 lang-ar" lang="ar">امسح الرمز للبدء</span>
+          <span class="qr-url-a5">loopa-henna-ten.vercel.app</span>
+          <span class="tagline-a5">Don’t buy it. Loop it.</span>
+        </div>
+        <div class="qr-box-a5"><div class="qr-svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" shape-rendering="crispEdges"><path fill="#FFFFFF" d="M0 0h37v37H0z"/><path stroke="#0B0D14" d="M2 2.5h7m4 0h1m1 0h1m2 0h1m1 0h4m1 0h2m1 0h7M2 3.5h1m5 0h1m3 0h1m1 0h5m1 0h1m2 0h2m3 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m1 0h2m3 0h3m1 0h1m1 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h3m3 0h5m5 0h1m1 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m3 0h2m1 0h2m2 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m1 0h1m1 0h1m3 0h3m3 0h3m3 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h1m6 0h1m3 0h6M2 10.5h1m1 0h5m2 0h1m2 0h2m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m1 0h5M5 11.5h1m5 0h1m1 0h1m4 0h1m1 0h3m2 0h1m2 0h2m1 0h4M2 12.5h1m3 0h3m1 0h3m4 0h2m3 0h3m1 0h3m1 0h1m1 0h2M3 13.5h1m1 0h1m4 0h1m2 0h1m2 0h1m5 0h3m1 0h3m1 0h3M5 14.5h1m1 0h4m1 0h3m2 0h1m2 0h3m1 0h1m1 0h2m3 0h1M2 15.5h2m3 0h1m2 0h1m1 0h1m1 0h1m1 0h5m1 0h1m2 0h1m1 0h2m3 0h3M2 16.5h4m1 0h4m1 0h1m1 0h1m4 0h1m3 0h1m2 0h3m3 0h2M2 17.5h1m1 0h2m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h4m1 0h1m1 0h1M2 18.5h1m3 0h1m1 0h1m3 0h5m2 0h2m3 0h1m2 0h1m1 0h3m2 0h1M5 19.5h2m3 0h1m1 0h1m3 0h1m1 0h4m1 0h1m1 0h1m2 0h2m1 0h4M2 20.5h1m2 0h1m1 0h3m2 0h4m1 0h1m1 0h1m2 0h1m1 0h1m4 0h2m1 0h2M2 21.5h2m5 0h1m1 0h1m2 0h1m4 0h2m2 0h1m1 0h1m1 0h7M2 22.5h2m1 0h6m2 0h2m1 0h3m3 0h1m1 0h2m1 0h1m1 0h3M2 23.5h1m2 0h2m3 0h8m1 0h5m1 0h1m2 0h1m2 0h1m2 0h1M2 24.5h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h5m2 0h3m2 0h3m1 0h1m1 0h1M2 25.5h1m1 0h1m4 0h1m2 0h1m1 0h1m2 0h1m2 0h1m1 0h3m6 0h2m1 0h1M2 26.5h1m3 0h3m1 0h1m1 0h4m1 0h3m4 0h1m1 0h6m1 0h1M10 27.5h1m1 0h1m3 0h1m1 0h1m2 0h2m3 0h1m3 0h1m1 0h1m1 0h1M2 28.5h7m6 0h4m1 0h1m2 0h4m1 0h1m1 0h1m1 0h2M2 29.5h1m5 0h1m1 0h1m2 0h1m1 0h4m2 0h3m1 0h2m3 0h3m1 0h1M2 30.5h1m1 0h3m1 0h1m1 0h4m1 0h1m1 0h1m2 0h2m2 0h1m1 0h6m1 0h2M2 31.5h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h1m1 0h2m2 0h2m1 0h2m1 0h1m2 0h5M2 32.5h1m1 0h3m1 0h1m1 0h3m2 0h1m3 0h1m2 0h1m1 0h2m2 0h2m1 0h2M2 33.5h1m5 0h1m3 0h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m1 0h2m1 0h3M2 34.5h7m1 0h1m1 0h2m1 0h1m3 0h1m1 0h1m2 0h6m1 0h1m1 0h1"/></svg></div></div>
+      </footer>
+    </section>
+
+    <!-- VERSO / BACK -->
+    <section class="sheet" aria-label="Flyer A5 Verso">
+      <div class="glow" style="width:90mm;height:90mm;top:-22mm;left:-20mm;background:rgba(255,138,61,0.16);"></div>
+      <div class="glow" style="width:80mm;height:80mm;bottom:-20mm;right:-20mm;background:rgba(255,90,95,0.2);"></div>
+      <svg class="zellige" style="bottom:0; left:0; width:50mm; height:50mm; transform:scale(-1,-1); opacity:0.06;" viewBox="0 0 280 280" fill="none" aria-hidden="true">
+  <defs>
+    <radialGradient id="zm-a5b-bl" cx="85%" cy="15%" r="85%">
+      <stop offset="0%" stop-color="white" stop-opacity="1" />
+      <stop offset="100%" stop-color="white" stop-opacity="0" />
+    </radialGradient>
+    <mask id="zf-a5b-bl">
+      <rect width="280" height="280" fill="url(#zm-a5b-bl)" />
+    </mask>
+  </defs>
+  <g mask="url(#zf-a5b-bl)" stroke="#FFFFFF" stroke-width="1.1">
+    <polygon points="200,20 225,75 280,100 225,125 200,180 175,125 120,100 175,75" />
+    <rect x="143" y="43" width="114" height="114" transform="rotate(45 200 100)" />
+    <rect x="143" y="43" width="114" height="114" />
+    <circle cx="200" cy="100" r="36" />
+    <circle cx="200" cy="100" r="76" stroke-dasharray="3 5" />
+    <polygon points="80,120 98,162 140,180 98,198 80,240 62,198 20,180 62,162" />
+    <rect x="38" y="138" width="84" height="84" transform="rotate(45 80 180)" />
+  </g>
+</svg>
+      <svg class="crop-marks" viewBox="0 0 154 216" width="154mm" height="216mm" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="0.2">
+    <!-- Top-Left -->
+    <line x1="0" y1="3" x2="2.2" y2="3" />
+    <line x1="3" y1="0" x2="3" y2="2.2" />
+    <!-- Top-Right -->
+    <line x1="154" y1="3" x2="151.8" y2="3" />
+    <line x1="151" y1="0" x2="151" y2="2.2" />
+    <!-- Bottom-Left -->
+    <line x1="0" y1="213" x2="2.2" y2="213" />
+    <line x1="3" y1="216" x2="3" y2="213.8" />
+    <!-- Bottom-Right -->
+    <line x1="154" y1="213" x2="151.8" y2="213" />
+    <line x1="151" y1="216" x2="151" y2="213.8" />
+  </g>
+</svg>
+      <div class="guides no-print" aria-hidden="true"><div class="trim-guide"></div><div class="safe-guide"></div></div>
+
+      <div>
+        <span class="kicker">COMMENT ÇA MARCHE</span>
+        <h2 class="h2-back">3 étapes. Zéro prise de tête.</h2>
+        <p class="ar-back lang-ar" lang="ar">3 خطوات سهلة وآمنة</p>
+        <div class="back-photo">
+          <img src="../assets/handover.jpg" alt="Remise sécurisée entre particuliers à Casablanca" style="object-position:center 28%;" />
+        </div>
+      </div>
+
+      <div class="steps-list">
+        
+          <div class="step-row">
+            <span class="step-num grad-text">01</span>
+            <div>
+              <div class="step-title">Trouvez ou publiez</div>
+              <div class="step-desc">Cherchez près de chez vous ou listez en 60s.</div>
+            </div>
+          </div>
+          <div class="step-row">
+            <span class="step-num grad-text">02</span>
+            <div>
+              <div class="step-title">Remise OTP sécurisée</div>
+              <div class="step-desc">Photos d’état + code OTP à 4 chiffres.</div>
+            </div>
+          </div>
+          <div class="step-row">
+            <span class="step-num grad-text">03</span>
+            <div>
+              <div class="step-title">Rendez & gagnez</div>
+              <div class="step-desc">Séquestre libéré + 8 Pts = 1 MAD.</div>
+            </div>
+          </div>
+      </div>
+
+      <div class="benefits-card">
+        <div class="sec-label">POURQUOI LOOPA ?</div>
+        <ul class="b-list">
+          <li>Économisez jusqu’à 80 % vs l’achat</li><li>Gardez 85 % en louant votre matériel</li><li>Membres vérifiés CIN & caution escrow</li>
+        </ul>
+      </div>
+
+      <footer class="contact-bar">
+        <div class="sec-label" style="margin-bottom:0.4mm;">CONTACT & RÉSEAUX</div>
+        <div class="contact-grid">
+          <span>loopa-henna-ten.vercel.app</span>
+          <span>[+212 6XX XX XX XX]</span>
+          <span>[@loopa.ma]</span>
+        </div>
+        <div style="font-size:8pt;color:var(--text-2);">Casablanca · Rabat · Marrakech · Tanger · Don’t buy it. Loop it.</div>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

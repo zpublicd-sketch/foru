@@ -1,0 +1,22 @@
+<svg viewBox="0 0 280 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="zelligeMask" cx="85%" cy="15%" r="85%">
+      <stop offset="0%" stop-color="white" stop-opacity="1" />
+      <stop offset="100%" stop-color="white" stop-opacity="0" />
+    </radialGradient>
+    <mask id="zelligeFade">
+      <rect width="280" height="280" fill="url(#zelligeMask)" />
+    </mask>
+  </defs>
+  <g mask="url(#zelligeFade)" stroke="#FFFFFF" stroke-width="1">
+    <polygon points="200,20 225,75 280,100 225,125 200,180 175,125 120,100 175,75" />
+    <rect x="143" y="43" width="114" height="114" transform="rotate(45 200 100)" />
+    <rect x="143" y="43" width="114" height="114" />
+    <circle cx="200" cy="100" r="36" />
+    <circle cx="200" cy="100" r="76" stroke-dasharray="3 5" />
+    <polygon points="80,120 98,162 140,180 98,198 80,240 62,198 20,180 62,162" />
+    <rect x="38" y="138" width="84" height="84" transform="rotate(45 80 180)" />
+    <line x1="0" y1="100" x2="280" y2="100" stroke-opacity="0.4" />
+    <line x1="200" y1="0" x2="200" y2="280" stroke-opacity="0.4" />
+  </g>
+</svg>

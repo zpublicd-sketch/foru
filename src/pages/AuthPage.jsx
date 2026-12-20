@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CheckCircle2, Eye, EyeOff, Leaf, Loader2, Lock, Mail, MapPin, ShieldCheck, Sparkles, User } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Eye, EyeOff, Leaf, Loader2, Lock, Mail, MapPin, ShieldCheck, Sparkles, User } from 'lucide-react';
 import { LoopaLogo } from '../components/ui/LoopaLogo';
 import { ModernSelect } from '../components/ui/ModernSelect';
 import { MoroccanPhoneInput } from '../components/ui/MoroccanPhoneInput';
 import { ZelligePattern } from '../components/ui/ZelligePattern';
+import { EmailConfirmationPanel, getWebmailProvider } from '../components/auth/EmailConfirmationPanel';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { getCitySelectOptions, normalizeMoroccanPhone, validateMoroccanPhone } from '../utils/loopaLogic';
 import { useAuth } from '../context/AuthContext';
@@ -16,7 +17,16 @@ export function AuthPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, isAdmin, passwordRecovery, clearPasswordRecovery, clearVoluntarySignOut } = useAuth();
+  const {
+    user,
+    isAdmin,
+    needsEmailConfirmation,
+    refreshProfile,
+    signOut,
+    passwordRecovery,
+    clearPasswordRecovery,
+    clearVoluntarySignOut,
+  } = useAuth();
   const { addToast } = useToast();
   const { lang, t, tr } = useLanguage();
   const redirectTo = location.state?.from || '/dashboard';
@@ -55,7 +65,7 @@ export function AuthPage() {
   );
   const [isInviteFlow] = useState(() => urlType === 'invite');
   const [verifiedBannerType, setVerifiedBannerType] = useState(() =>
-    ['signup', 'email_change', 'magiclink'].includes(urlType) ? urlType : ''
+    ['signup', 'email_change', 'magiclink', 'oauth_confirm'].includes(urlType) ? urlType : ''
   );
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -67,7 +77,7 @@ export function AuthPage() {
     if (passwordRecovery || urlType === 'recovery' || urlType === 'invite') {
       setRecoveryMode(true);
     }
-    if (['signup', 'email_change', 'magiclink'].includes(urlType)) {
+    if (['signup', 'email_change', 'magiclink', 'oauth_confirm'].includes(urlType)) {
       setVerifiedBannerType(urlType);
     }
   }, [passwordRecovery, urlType]);
@@ -188,6 +198,20 @@ export function AuthPage() {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) {
       setSubmitting(false);
+      if (String(error.message || '').toLowerCase().includes('email not confirmed')) {
+        setPendingConfirmEmail(email.trim());
+        addToast({
+          title: tr('Confirm your email first', 'Confirmez d’abord votre e-mail', 'أكد بريدك الإلكتروني أولاً'),
+          description: tr(
+            `Open ${email.trim()} and click the confirmation button, or resend a new link below.`,
+            `Ouvrez ${email.trim()} et cliquez sur le lien de confirmation, ou renvoyez-le ci-dessous.`,
+            `افتح ${email.trim()} واضغط على رابط التأكيد أو أعد إرساله أدناه.`
+          ),
+          type: 'info',
+          duration: 7000,
+        });
+        return;
+      }
       addToast({ title: 'Sign in failed', description: error.message, type: 'error' });
       return;
     }
@@ -325,12 +349,15 @@ export function AuthPage() {
     } else {
       setPendingConfirmEmail(email.trim());
       addToast({
-        title: 'Verify your email',
-        description: `We sent a verification link to ${email}. Confirm it to sign in.`,
+        title: tr('Check your inbox', 'Vérifiez votre boîte e-mail', 'تحقق من بريدك الإلكتروني'),
+        description: tr(
+          `We sent a confirmation link to ${email.trim()}. Click the button inside to activate your account.`,
+          `Nous avons envoyé un lien de confirmation à ${email.trim()}. Cliquez sur le bouton pour activer votre compte.`,
+          `أرسلنا رابط تأكيد إلى ${email.trim()}. اضغط على الزر داخل الرسالة لتفعيل حسابك.`
+        ),
         type: 'success',
         duration: 7000,
       });
-      setTab('signin');
     }
   };
 
@@ -512,7 +539,7 @@ export function AuthPage() {
 
         {/* Right Frosted Glass Form Panel */}
         <div className="lg:col-span-7 p-6 sm:p-10 bg-white/70 dark:bg-[#11141D]/80">
-          {user && !recoveryMode && (
+          {user && !recoveryMode && !needsEmailConfirmation && (
             <div className="mb-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-slate-800 dark:text-slate-100 flex flex-wrap items-center justify-between gap-2">
               <span>
                 {tr('Signed in as', 'Connecté en tant que', 'مسجل الدخول باسم')}{' '}
@@ -553,40 +580,39 @@ export function AuthPage() {
               </div>
             </div>
           )}
-          {magicLinkSentTo && (
-            <div className="mb-4 rounded-2xl border border-[#E84393]/35 bg-[#E84393]/10 px-4 py-3 text-xs text-slate-800 dark:text-slate-100 space-y-1">
-              <p className="font-bold">
-                {tr(
-                  `Magic Link sent to ${magicLinkSentTo}`,
-                  `Lien magique envoyé à ${magicLinkSentTo}`,
-                  `تم إرسال الرابط السحري إلى ${magicLinkSentTo}`
-                )}
-              </p>
-              <p className="opacity-85">
-                {tr(
-                  'Open your inbox and click "Sign In to LOOPA" — you will be redirected back automatically.',
-                  'Ouvrez votre boîte mail et cliquez sur « Se connecter à LOOPA » — redirection automatique.',
-                  'افتح بريدك واضغط على رابط الدخول السريع ليتم توجيهك تلقائياً إلى لوحة التحكم.'
-                )}
-              </p>
-            </div>
-          )}
-          {pendingConfirmEmail && (
-            <div className="mb-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200 space-y-1">
-              <p className="font-bold">
-                {tr(
-                  `Email confirmation required for ${pendingConfirmEmail}`,
-                  `Confirmation d'e-mail requise pour ${pendingConfirmEmail}`,
-                  `تأكيد البريد الإلكتروني مطلوب للحساب ${pendingConfirmEmail}`
-                )}
-              </p>
-              <p className="opacity-90">
-                {tr(
-                  'Check your inbox link before opening /profile, or turn off "Confirm email" in Supabase Dashboard -> Authentication -> Providers -> Email for instant signup.',
-                  'Validez le lien reçu par e-mail avant d’accéder à /profile, ou désactivez "Confirm email" dans Supabase Authentication -> Email.',
-                  'افتح رابط التأكيد في بريدك الإلكتروني قبل الدخول إلى /profile، أو عطّل خيار "Confirm email" في إعدادات Supabase Authentication.'
-                )}
-              </p>
+          {magicLinkSentTo && !pendingConfirmEmail && !needsEmailConfirmation && (
+            <div className="mb-4 rounded-2xl border border-[#E84393]/35 bg-[#E84393]/10 px-4 py-3 text-xs text-slate-800 dark:text-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-bold">
+                  {tr(
+                    `Magic Link sent to ${magicLinkSentTo}`,
+                    `Lien magique envoyé à ${magicLinkSentTo}`,
+                    `تم إرسال الرابط السحري إلى ${magicLinkSentTo}`
+                  )}
+                </p>
+                <p className="opacity-85">
+                  {tr(
+                    'Open your inbox and click "Sign In to LOOPA" — you will be redirected back automatically.',
+                    'Ouvrez votre boîte mail et cliquez sur « Sign In to LOOPA » — redirection automatique.',
+                    'افتح بريدك واضغط على زر الدخول السريع ليتم توجيهك تلقائياً إلى لوحة التحكم.'
+                  )}
+                </p>
+              </div>
+              {(() => {
+                const provider = getWebmailProvider(magicLinkSentTo);
+                if (!provider) return null;
+                return (
+                  <a
+                    href={provider.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-loop-gradient px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm hover:opacity-95"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    {tr(`Open ${provider.name}`, `Ouvrir ${provider.name}`, `فتح ${provider.name}`)}
+                  </a>
+                );
+              })()}
             </div>
           )}
           {location.state?.from && (
@@ -595,7 +621,31 @@ export function AuthPage() {
               <span className="font-mono font-semibold">{location.state.from}</span>.
             </div>
           )}
-          {recoveryMode ? (
+          {needsEmailConfirmation && user && !recoveryMode ? (
+            <EmailConfirmationPanel
+              mode="oauth"
+              email={user.email || ''}
+              userId={user.id}
+              onVerified={async () => {
+                await refreshProfile?.();
+                navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
+              }}
+              onSignOut={async () => {
+                await signOut?.();
+                setPendingConfirmEmail('');
+                navigate('/auth', { replace: true });
+              }}
+            />
+          ) : pendingConfirmEmail && !recoveryMode ? (
+            <EmailConfirmationPanel
+              mode="signup"
+              email={pendingConfirmEmail}
+              onBack={() => {
+                setPendingConfirmEmail('');
+                setTab('signin');
+              }}
+            />
+          ) : recoveryMode ? (
             <form onSubmit={handleCompleteRecovery} className="space-y-4 max-w-md">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E84393]/15 border border-[#E84393]/30 px-3 py-1 text-[11px] font-semibold text-[#E84393]">
                 <Lock className="w-3.5 h-3.5" />
