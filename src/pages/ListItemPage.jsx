@@ -14,6 +14,7 @@ import { ItemCard } from '../components/ui/ItemCard';
 import { PageLoader } from '../components/ui/PageLoader';
 import { Step3LocationAvailability } from '../components/listing/Step3LocationAvailability';
 import { mergeBlockedRanges } from '../components/listing/OwnerAvailabilityCalendar';
+import { PhoneRequiredModal, hasValidProfilePhone } from '../components/auth/PhoneRequiredModal';
 import {
   findCityByNameOrId,
   findNeighborhood,
@@ -57,6 +58,7 @@ export function ListItemPage() {
   const [adminNote, setAdminNote] = useState('');
   const [existingStatus, setExistingStatus] = useState('');
   const [hasOpenReport, setHasOpenReport] = useState(false);
+  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
 
   const [step, setStep] = useState(1);
   const [title, setTitle] = useState('');
@@ -275,6 +277,10 @@ export function ListItemPage() {
 
     if (!user || !supabase) {
       addToast({ title: tr('Please sign in first', 'Veuillez vous connecter d’abord', 'يرجى تسجيل الدخول أولاً'), type: 'error' });
+      return;
+    }
+    if (!isAdmin && !hasValidProfilePhone(profile)) {
+      setPhoneModalOpen(true);
       return;
     }
     if (!title.trim()) {
@@ -868,6 +874,15 @@ export function ListItemPage() {
           <ItemCard item={previewItem} />
         </div>
       </div>
+      <PhoneRequiredModal
+        open={phoneModalOpen}
+        onClose={() => setPhoneModalOpen(false)}
+        actionLabel={tr(
+          'Add your Moroccan phone number before publishing a listing so renters can coordinate pickup and delivery safely.',
+          'Ajoutez votre numéro marocain avant de publier une annonce afin de coordonner la remise et la livraison.',
+          'أضف رقم هاتفك المغربي قبل نشر الإعلان لتسهيل تنسيق التسليم والتوصيل مع المكتري.'
+        )}
+      />
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import { supabase, resolveKycUrl, uploadToBucket } from '../lib/supabase';
 import { SpotlightCard } from '../components/ui/SpotlightCard';
+import { PhoneRequiredModal, hasValidProfilePhone } from '../components/auth/PhoneRequiredModal';
 
 export function VerifyKycPage() {
   const { user, profile, refreshProfile } = useAuth();
@@ -28,6 +29,7 @@ export function VerifyKycPage() {
   const [uploadingCin, setUploadingCin] = useState(false);
   const [uploadingSelfie, setUploadingSelfie] = useState(false);
   const [submittingKyc, setSubmittingKyc] = useState(false);
+  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
   const hydratedProfileKeyRef = useRef('');
 
   const isApproved = ['approved', 'verified'].includes(profile?.kyc_status);
@@ -108,6 +110,10 @@ export function VerifyKycPage() {
 
   const handleSubmitKyc = async () => {
     if (isApproved || isPending) return;
+    if (!hasValidProfilePhone(profile)) {
+      setPhoneModalOpen(true);
+      return;
+    }
     if (!supabase || !user?.id || !cinUrl || !selfieUrl || submittingKyc) {
       if (!cinUrl || !selfieUrl) {
         addToast({
@@ -355,6 +361,15 @@ export function VerifyKycPage() {
           </>
         )}
       </SpotlightCard>
+      <PhoneRequiredModal
+        open={phoneModalOpen}
+        onClose={() => setPhoneModalOpen(false)}
+        actionLabel={tr(
+          'Add your Moroccan phone number before submitting CIN KYC verification so Admin can verify your contact details.',
+          'Ajoutez votre numéro marocain avant de soumettre votre vérification CIN afin de valider vos coordonnées.',
+          'أضف رقم هاتفك المغربي قبل إرسال طلب توثيق البطاقة الوطنية للتحقق من بيانات التواصل.'
+        )}
+      />
     </div>
   );
 }

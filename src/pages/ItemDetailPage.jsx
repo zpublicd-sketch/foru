@@ -32,6 +32,7 @@ import {
 } from '../components/booking/SmartCalendar';
 import { DeliveryCalculator } from '../components/booking/DeliveryCalculator';
 import { GroupRentalPanel, computeExactGroupSplit } from '../components/booking/GroupRentalPanel';
+import { PhoneRequiredModal, hasValidProfilePhone } from '../components/auth/PhoneRequiredModal';
 import {
   CATEGORIES,
   calculateRentalBreakdown,
@@ -58,6 +59,7 @@ export function ItemDetailPage() {
   const [loading, setLoading] = useState(true);
   const [activePhoto, setActivePhoto] = useState(0);
   const [modeTab, setModeTab] = useState('rent'); // 'rent' | 'resell'
+  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
 
   const currencyUnit = tr('MAD', 'MAD', 'درهم');
   const catObj = CATEGORIES.find((c) => c.id === item?.category);
@@ -263,6 +265,10 @@ export function ItemDetailPage() {
       });
       return;
     }
+    if (!isAdmin && !hasValidProfilePhone(profile)) {
+      setPhoneModalOpen(true);
+      return;
+    }
     if (!hasValidDates) {
       addToast({
         title: tr('Select rental dates', 'Sélectionnez des dates', 'اختر تواريخ الكراء'),
@@ -446,6 +452,10 @@ export function ItemDetailPage() {
         description: tr('You cannot buy your own listing.', 'Vous ne pouvez pas acheter votre propre annonce.', 'لا يمكنك شراء إعلانك الخاص.'),
         type: 'error',
       });
+      return;
+    }
+    if (!isAdmin && !hasValidProfilePhone(profile)) {
+      setPhoneModalOpen(true);
       return;
     }
     const resellAmount = Number(item.resell_price_mad || item.retail_value_mad || 0);
@@ -1288,6 +1298,15 @@ export function ItemDetailPage() {
           </SpotlightCard>
         </div>
       </div>
+      <PhoneRequiredModal
+        open={phoneModalOpen}
+        onClose={() => setPhoneModalOpen(false)}
+        actionLabel={tr(
+          'Add your Moroccan phone number before confirming a booking or buyout so delivery and OTP handover work smoothly.',
+          'Ajoutez votre numéro marocain avant de confirmer une réservation ou un achat pour la livraison et la remise OTP.',
+          'أضف رقم هاتفك المغربي قبل تأكيد الحجز أو الشراء لضمان سهولة التوصيل وتسليم رمز OTP.'
+        )}
+      />
     </div>
   );
 }
