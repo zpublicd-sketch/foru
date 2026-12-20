@@ -142,9 +142,14 @@ export function EmailConfirmationPanel({
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     const cleaned = otpCode.replace(/\D/g, '').trim();
-    if (!supabase || cleaned.length < 6) {
+    if (!supabase || cleaned.length < 6 || cleaned.length > 8) {
       addToast({
-        title: tr('Enter the 6-digit code', 'Entrez le code à 6 chiffres', 'أدخل الرمز المكون من 6 أرقام'),
+        title: tr('Enter the verification code', 'Entrez le code de vérification', 'أدخل رمز التحقق'),
+        description: tr(
+          'Paste the full 6- or 8-digit code from your email.',
+          'Collez le code complet (6 ou 8 chiffres) reçu par e-mail.',
+          'الصق الرمز الكامل (6 أو 8 أرقام) من بريدك الإلكتروني.'
+        ),
         type: 'error',
       });
       return;
@@ -261,11 +266,11 @@ export function EmailConfirmationPanel({
         </div>
       )}
 
-      {/* Optional 6-digit OTP verification form for OAuth users */}
+      {/* Optional OTP verification form for OAuth users */}
       {mode === 'oauth' && (
         <form onSubmit={handleVerifyOtp} className="space-y-2.5 pt-1">
           <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            {tr('Or enter the 6-digit code from your email', 'Ou saisissez le code à 6 chiffres reçu', 'أو أدخل الرمز المكون من 6 أرقام')}
+            {tr('Or enter the verification code from your email', 'Ou saisissez le code reçu par e-mail', 'أو أدخل رمز التحقق المرسل لبريدك')}
           </label>
           <div className="flex gap-2">
             <div className="relative flex-1">
@@ -274,11 +279,11 @@ export function EmailConfirmationPanel({
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                maxLength={8}
+                maxLength={12}
                 value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
                 placeholder="123456"
-                className="loopa-input ps-9 font-mono text-sm tracking-[0.25em]"
+                className="loopa-input ps-9 font-mono text-sm tracking-[0.22em]"
               />
             </div>
             <button
