@@ -44,6 +44,11 @@ export function ProfileSupportPage() {
   const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url || '');
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [pendingNewEmail, setPendingNewEmail] = useState(user?.new_email || '');
+
+  useEffect(() => {
+    setPendingNewEmail(user?.new_email || '');
+  }, [user?.new_email]);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -122,12 +127,13 @@ export function ProfileSupportPage() {
     addToast({ title: tr('Profile photo removed', 'Photo supprimée', 'تمت إزالة الصورة'), type: 'info' });
   };
 
+  const confirmedEmail = (user?.email || profile?.email || '').trim();
   const initialPhoneNorm = profile?.phone?.trim() ? normalizeMoroccanPhone(profile.phone) : '';
   const currentPhoneNorm = phone.trim() ? normalizeMoroccanPhone(phone) : '';
   const hasProfileChanges = Boolean(
     profile?.id &&
       (fullName.trim() !== (profile.full_name || '').trim() ||
-        emailInput.trim().toLowerCase() !== (profile.email || user?.email || '').trim().toLowerCase() ||
+        emailInput.trim().toLowerCase() !== confirmedEmail.toLowerCase() ||
         currentPhoneNorm !== initialPhoneNorm ||
         (city || 'Casablanca') !== (profile.city || 'Casablanca') ||
         bio.trim() !== (profile.bio || '').trim())
@@ -143,7 +149,19 @@ export function ProfileSupportPage() {
       addToast({ title: tr('Full name is required', 'Le nom complet est requis', 'الاسم الكامل مطلوب'), type: 'error' });
       return;
     }
-    if (phone.trim() && currentPhoneNorm !== initialPhoneNorm && !validateMoroccanPhone(phone)) {
+    if (initialPhoneNorm && !phone.trim()) {
+      addToast({
+        title: tr('Phone number cannot be removed', 'Le numéro ne peut pas être supprimé', 'لا يمكن حذف رقم الهاتف'),
+        description: tr(
+          'Enter a valid Moroccan mobile number (06 or 07) to update it.',
+          'Saisissez un numéro marocain valide (06 ou 07) pour le modifier.',
+          'أدخل رقم هاتف مغربي صحيح (06 أو 07) لتحديثه.'
+        ),
+        type: 'error',
+      });
+      return;
+    }
+    if (phone.trim() && !validateMoroccanPhone(phone)) {
       addToast({
         title: tr('Invalid Moroccan phone number', 'Numéro marocain invalide', 'رقم الهاتف المغربي غير صحيح'),
         description: tr(
@@ -158,11 +176,11 @@ export function ProfileSupportPage() {
     const normalizedPhone = currentPhoneNorm;
     setSavingProfile(true);
     const trimmedEmail = emailInput.trim();
-    const currentEmail = (profile?.email || user?.email || '').trim();
+    const currentEmail = confirmedEmail;
     let emailNotice = '';
 
     if (trimmedEmail && trimmedEmail.toLowerCase() !== currentEmail.toLowerCase()) {
-      const { error: authEmailErr } = await supabase.auth.updateUser(
+      const { data: emailUpdateData, error: authEmailErr } = await supabase.auth.updateUser(
         { email: trimmedEmail },
         { emailRedirectTo: `${window.location.origin}/auth?type=email_change` }
       );
@@ -171,18 +189,21 @@ export function ProfileSupportPage() {
         addToast({ title: tr('Email update failed', 'Échec mise à jour e-mail', 'فشل تحديث البريد'), description: authEmailErr.message, type: 'error' });
         return;
       }
+      setPendingNewEmail(emailUpdateData?.user?.new_email || trimmedEmail);
+      // Keep the input showing the confirmed email until both confirmation links are clicked
+      setEmailInput(currentEmail);
       emailNotice = tr(
-        'Check both old/new inboxes to confirm your email change.',
-        'Vérifiez vos boîtes e-mail pour confirmer le changement.',
-        'تحقق من بريدك القديم والجديد لتأكيد تغيير البريد الإلكتروني.'
+        `Confirmation links sent to both ${currentEmail} and ${trimmedEmail}. Your email stays ${currentEmail} until confirmed.`,
+        `Liens envoyés à ${currentEmail} et ${trimmedEmail}. Votre e-mail reste ${currentEmail} jusqu’à confirmation.`,
+        `تم إرسال روابط التأكيد إلى ${currentEmail} و${trimmedEmail}. سيبقى بريدك الحالي فعالاً حتى التأكيد.`
       );
     }
 
+    // Never overwrite profiles.email before Supabase confirms the email change
     const { error } = await supabase
       .from('profiles')
       .update({
         full_name: fullName.trim(),
-        email: trimmedEmail || currentEmail,
         phone: normalizedPhone,
         city,
         bio: bio.trim(),
@@ -196,9 +217,12 @@ export function ProfileSupportPage() {
     }
     await refreshProfile();
     addToast({
-      title: tr('Profile saved!', 'Profil enregistré !'),
+      title: emailNotice
+        ? tr('Profile saved — confirm email change', 'Profil enregistré — confirmez l’e-mail', 'تم الحفظ — أكد تغيير البريد')
+        : tr('Profile saved!', 'Profil enregistré !', 'تم حفظ الملف الشخصي!'),
       description: emailNotice || undefined,
       type: 'success',
+      duration: emailNotice ? 8000 : 4000,
     });
   };
 
@@ -612,12 +636,22 @@ export function ProfileSupportPage() {
                     className="loopa-input ps-9 pe-3"
                   />
                 </div>
+                {pendingNewEmail && pendingNewEmail.toLowerCase() !== confirmedEmail.toLowerCase() && (
+                  <p className="mt-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-amber-700 dark:text-amber-200">
+                    {tr(
+                      `Pending change to ${pendingNewEmail} — confirm links in both your current and new email inboxes.`,
+                      `Changement en attente vers ${pendingNewEmail} — confirmez les liens dans vos deux boîtes e-mail.`,
+                      `تغيير معلق إلى ${pendingNewEmail} — أكد الروابط المرسلة إلى بريدك الحالي والجديد معاً.`
+                    )}
+                  </p>
+                )}
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold mb-1">{tr('Phone (+212)', 'Téléphone (+212)')}</label>
                 <MoroccanPhoneInput
+                  required={Boolean(initialPhoneNorm)}
                   value={phone}
                   onChange={setPhone}
                   placeholder="06 12 34 56 78"
